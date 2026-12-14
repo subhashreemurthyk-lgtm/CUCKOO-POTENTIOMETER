@@ -191,6 +191,20 @@ class CuckooPotentiometerGame {
   bindInput() {
     window.addEventListener("resize", () => this.handleResize());
 
+    window.addEventListener("blur", () => {
+      this.keys.clear();
+      this.pointer.active = false;
+      this.pointer.pointerId = null;
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        this.keys.clear();
+        this.pointer.active = false;
+        this.lastTimestamp = 0;
+      }
+    });
+
     window.addEventListener("keydown", (e) => {
       if (e.code === "KeyM") {
         this.toggleSound();
@@ -242,7 +256,13 @@ class CuckooPotentiometerGame {
         return;
       }
 
-      this.canvas.setPointerCapture(e.pointerId);
+      if (this.canvas.setPointerCapture) {
+        try {
+          this.canvas.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore if pointer capture is unsupported
+        }
+      }
       this.pointer.active = true;
       this.pointer.pointerId = e.pointerId;
       this.pointer.lastX = pt.x;
@@ -254,7 +274,10 @@ class CuckooPotentiometerGame {
         const dist = Math.hypot(dx, dy);
         if (dist <= L.dial.r + 48 && dist >= 10) {
           this.pointer.mode = "radial";
-          this.applyRadialPointer(pt.x, pt.y, L.dial);
+          this.applyRadialPointer(pt.x, pt.y, L.dial, false);
+        } else if (this.pointInRect(pt.x, pt.y, L.scope)) {
+          this.pointer.mode = "scope";
+          this.applyScopePointer(pt.y, L.scope);
         } else {
           this.pointer.mode = "drag";
         }
@@ -262,12 +285,31 @@ class CuckooPotentiometerGame {
     });
 
     this.canvas.addEventListener("pointermove", (e) => {
-      if (!this.pointer.active || this.mode !== "playing") return;
       const pt = this.getCanvasPoint(e);
       const L = this.renderer.layout;
 
+      // Hover cursor feedback when not actively dragging
+      if (!this.pointer.active) {
+        if (this.mode === "playing" && L) {
+          if (this.pointInRect(pt.x, pt.y, L.clock.chimeBtn)) {
+            this.canvas.style.cursor = "pointer";
+          } else if (this.pointInRect(pt.x, pt.y, L.scope)) {
+            this.canvas.style.cursor = "ns-resize";
+          } else {
+            this.canvas.style.cursor = "grab";
+          }
+        } else {
+          this.canvas.style.cursor = "default";
+        }
+        return;
+      }
+
+      if (this.mode !== "playing") return;
+
       if (this.pointer.mode === "radial" && L) {
-        this.applyRadialPointer(pt.x, pt.y, L.dial);
+        this.applyRadialPointer(pt.x, pt.y, L.dial, true);
+      } else if (this.pointer.mode === "scope" && L) {
+        this.applyScopePointer(pt.y, L.scope);
       } else {
         const dx = pt.x - this.pointer.lastX;
         const dy = pt.y - this.pointer.lastY;
@@ -315,7 +357,15 @@ class CuckooPotentiometerGame {
     return x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
   }
 
-  applyRadialPointer(px, py, dial) {
+  applyScopePointer(py, scope) {
+    const padY = 18;
+    const plotTop = scope.y + padY;
+    const plotH = Math.max(1, scope.h - padY * 2);
+    const norm = 1 - (py - plotTop) / plotH;
+    this.setDial(norm);
+  }
+
+  applyRadialPointer(px, py, dial, isDrag = false) {
     const dx = px - dial.cx;
     const dy = py - dial.cy;
     if (Math.hypot(dx, dy) < 8) return;
@@ -327,7 +377,13 @@ class CuckooPotentiometerGame {
     // Clamp to dial sweep [-135deg, +135deg] = [-0.75*PI, +0.75*PI]
     const maxAng = Math.PI * 0.75;
     const clamped = Math.max(-maxAng, Math.min(maxAng, ang));
-    const targetNorm = (clamped + maxAng) / (maxAng * 2);
+    let targetNorm = (clamped + maxAng) / (maxAng * 2);
+
+    // Prevent wrap-around jumps across the bottom mechanical end-stop while dragging
+    if (isDrag && Math.abs(targetNorm - this.state.dial) > 0.55) {
+      targetNorm = this.state.dial > 0.5 ? 1 : 0;
+    }
+
     this.setDial(targetNorm);
   }
 
@@ -618,73 +674,25 @@ class CuckooPotentiometerGame {
     };
   }
 
-  update(dt) {
+  updateAnimations(dt) {
     const s = this.state;
     s.time += dt;
     s.shake = Math.max(0, s.shake - dt * 18);
 
-    // Keyboard dial rotation
-    let dir = 0;
-    if (this.keys.has("ArrowLeft") || this.keys.has("KeyA")) dir -= 1;
-    if (this.keys.has("ArrowRight") || this.keys.has("KeyD")) dir += 1;
-    if (dir !== 0) {
-      const speed = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") ? 0.2 : 0.65;
-      this.adjustDial(dir * speed * dt);
-    }
+    for (const pt of s.particles) pt.update(dt);
+    s.particles = s.particles.filter((pt) => pt.life > 0);
 
-    // Beat clock & pendulum oscillation
-    const beatsPerSec = s.bpm / 60;
-    const prevBeatFloor = Math.floor(s.beatPhase);
-    s.beatPhase += dt * beatsPerSec;
-    const curBeatFloor = Math.floor(s.beatPhase);
+    for (const ft of s.floatingTexts) ft.update(dt);
+    s.floatingTexts = s.floatingTexts.filter((ft) => ft.life > 0);
+  }
 
-    s.gearAngle += dt * (0.4 + s.comboMultiplier * 0.16);
-
-    if (curBeatFloor > prevBeatFloor) {
-      s.beatIndex += 1;
-      this.audio.playTick(s.beatIndex % 2 === 1);
-
-      if (!s.sandbox) {
-        s.spawnBeatCooldown -= 1;
-        if (s.spawnBeatCooldown <= 0) {
-          this.spawnPulse();
-        }
-      }
-    }
-
-    // Update Cuckoo Event animation & timer
-    if (s.cuckoo) {
-      const ev = s.cuckoo;
-      if (!ev.resolved) {
-        ev.doorOpen = Math.min(1, ev.doorOpen + dt * 6);
-        ev.birdExtend = Math.min(1, ev.birdExtend + dt * 5);
-        ev.remaining -= dt;
-
-        if (!s.sandbox && ev.remaining <= 0) {
-          ev.resolved = true;
-          ev.succeeded = false;
-          this.resetCombo();
-          s.overload = Math.min(100, s.overload + 18);
-          s.shake = Math.max(s.shake, 6);
-          this.audio.playMiss();
-
-          const L = this.renderer.layout;
-          if (L) {
-            const bx = L.clock.cuckooBox.x + L.clock.cuckooBox.w * 0.5;
-            const by = L.clock.cuckooBox.y + L.clock.cuckooBox.h * 0.5;
-            s.floatingTexts.push(new FloatingText(bx, by, "CUCKOO MISSED!", "#ff4e3a", 1.1));
-          }
-        }
-      } else {
-        ev.birdExtend = Math.max(0, ev.birdExtend - dt * 4);
-        ev.doorOpen = Math.max(0, ev.doorOpen - dt * 3.5);
-        if (ev.doorOpen <= 0.01) {
-          s.cuckoo = null;
-        }
-      }
-    }
-
-    // Update Pulses & Hit Detection
+  /**
+   * Resolves gate-crossing collisions for discrete pulses and continuous
+   * envelope tracking collisions for sustained harmonic wave ribbons.
+   * @returns {{ activeWaveHolding: boolean, activeWaveError: number }}
+   */
+  checkCollisions(dt) {
+    const s = this.state;
     let activeWaveHolding = false;
     let activeWaveError = 0;
 
@@ -798,6 +806,77 @@ class CuckooPotentiometerGame {
       return p.tailProgress < 1.2;
     });
 
+    return { activeWaveHolding, activeWaveError };
+  }
+
+  update(dt) {
+    const s = this.state;
+    this.updateAnimations(dt);
+
+    // Keyboard dial rotation
+    let dir = 0;
+    if (this.keys.has("ArrowLeft") || this.keys.has("KeyA")) dir -= 1;
+    if (this.keys.has("ArrowRight") || this.keys.has("KeyD")) dir += 1;
+    if (dir !== 0) {
+      const speed = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") ? 0.2 : 0.65;
+      this.adjustDial(dir * speed * dt);
+    }
+
+    // Beat clock & pendulum oscillation
+    const beatsPerSec = s.bpm / 60;
+    const prevBeatFloor = Math.floor(s.beatPhase);
+    s.beatPhase += dt * beatsPerSec;
+    const curBeatFloor = Math.floor(s.beatPhase);
+
+    s.gearAngle += dt * (0.4 + s.comboMultiplier * 0.16);
+
+    if (curBeatFloor > prevBeatFloor) {
+      s.beatIndex += 1;
+      this.audio.playTick(s.beatIndex % 2 === 1);
+
+      if (!s.sandbox) {
+        s.spawnBeatCooldown -= 1;
+        if (s.spawnBeatCooldown <= 0) {
+          this.spawnPulse();
+        }
+      }
+    }
+
+    // Update Cuckoo Event animation & timer
+    if (s.cuckoo) {
+      const ev = s.cuckoo;
+      if (!ev.resolved) {
+        ev.doorOpen = Math.min(1, ev.doorOpen + dt * 6);
+        ev.birdExtend = Math.min(1, ev.birdExtend + dt * 5);
+        ev.remaining -= dt;
+
+        if (!s.sandbox && ev.remaining <= 0) {
+          ev.resolved = true;
+          ev.succeeded = false;
+          this.resetCombo();
+          s.overload = Math.min(100, s.overload + 18);
+          s.shake = Math.max(s.shake, 6);
+          this.audio.playMiss();
+
+          const L = this.renderer.layout;
+          if (L) {
+            const bx = L.clock.cuckooBox.x + L.clock.cuckooBox.w * 0.5;
+            const by = L.clock.cuckooBox.y + L.clock.cuckooBox.h * 0.5;
+            s.floatingTexts.push(new FloatingText(bx, by, "CUCKOO MISSED!", "#ff4e3a", 1.1));
+          }
+        }
+      } else {
+        ev.birdExtend = Math.max(0, ev.birdExtend - dt * 4);
+        ev.doorOpen = Math.max(0, ev.doorOpen - dt * 3.5);
+        if (ev.doorOpen <= 0.01) {
+          s.cuckoo = null;
+        }
+      }
+    }
+
+    // Collision detection for pulses & waves at the Escapement Gate
+    const { activeWaveHolding, activeWaveError } = this.checkCollisions(dt);
+
     // Continuous audio hum during active wave or Free-Tune Bench
     if (s.sandbox) {
       this.audio.updateResonance(true, s.dial, 0);
@@ -816,13 +895,6 @@ class CuckooPotentiometerGame {
     const slew = Math.min(1, dt * 12);
     s.motorAVoltage += (targetMotorA - s.motorAVoltage) * slew;
     s.motorBVoltage += (targetMotorB - s.motorBVoltage) * slew;
-
-    // Update particles & floating texts
-    for (const pt of s.particles) pt.update(dt);
-    s.particles = s.particles.filter((pt) => pt.life > 0);
-
-    for (const ft of s.floatingTexts) ft.update(dt);
-    s.floatingTexts = s.floatingTexts.filter((ft) => ft.life > 0);
 
     // Check Game Over
     if (!s.sandbox && s.overload >= 100) {
@@ -847,6 +919,9 @@ class CuckooPotentiometerGame {
       this.state.time += dt;
       this.state.beatPhase += dt * (this.state.bpm / 60);
       this.state.gearAngle += dt * 0.35;
+    } else if (this.mode === "gameover") {
+      // Let final burst particles & shake settle smoothly
+      this.updateAnimations(dt);
     }
 
     this.renderer.render(this.state);
