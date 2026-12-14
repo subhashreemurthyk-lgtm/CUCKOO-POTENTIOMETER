@@ -56,13 +56,14 @@ class GameRenderer {
       h: chassis.h - innerPad * 2
     };
 
-    const headerH = Math.max(46, Math.min(58, inner.h * 0.1));
+    const isCompact = w < 760;
+    const useTwoRowHud = isCompact || inner.w < 640;
+    const headerH = useTwoRowHud ? 98 : Math.max(60, Math.min(72, inner.h * 0.125));
     const contentTop = inner.y + headerH + 10;
     const contentH = inner.h - headerH - 10;
-    const isCompact = w < 760;
 
     if (isCompact) {
-      const scopeH = Math.max(130, contentH * 0.34);
+      const scopeH = Math.max(124, contentH * 0.34);
       const clockAreaH = contentH * 0.30;
       const dialAreaH = contentH - scopeH - clockAreaH - 16;
 
@@ -113,7 +114,7 @@ class GameRenderer {
         h: Math.max(72, dialAreaH - 38)
       };
 
-      return { chassis, inner, headerH, scope, clock, dial, tube, isCompact };
+      return { chassis, inner, headerH, useTwoRowHud, scope, clock, dial, tube, isCompact };
     }
 
     // Desktop / Landscape Console Layout
@@ -179,7 +180,7 @@ class GameRenderer {
       }
     };
 
-    return { chassis, inner, headerH, scope, clock, dial, tube, isCompact };
+    return { chassis, inner, headerH, useTwoRowHud, scope, clock, dial, tube, isCompact };
   }
 
   render(state) {
@@ -320,46 +321,162 @@ class GameRenderer {
     this.drawScrew(ctx, ix + iw - sOff, iy + ih - sOff);
   }
 
+  formatTimer(seconds) {
+    const clamped = Math.max(0, Math.ceil(seconds));
+    const mins = Math.floor(clamped / 60);
+    const secs = clamped % 60;
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+
   drawHeaderHUD(ctx, L, state) {
     const { x, y, w } = L.inner;
     const h = L.headerH;
+    const hudX = x + 22;
+    const hudY = y + 4;
+    const hudW = w - 44;
+    const hudH = h - 6;
 
-    this.roundRectPath(ctx, x + 24, y + 6, w - 48, h - 8, 6);
-    ctx.fillStyle = "rgba(10, 8, 6, 0.65)";
+    // Outer recessed instrument bezel
+    this.roundRectPath(ctx, hudX, hudY, hudW, hudH, 7);
+    const bezelGrad = ctx.createLinearGradient(hudX, hudY, hudX, hudY + hudH);
+    bezelGrad.addColorStop(0, "rgba(18, 13, 9, 0.9)");
+    bezelGrad.addColorStop(1, "rgba(9, 7, 5, 0.92)");
+    ctx.fillStyle = bezelGrad;
     ctx.fill();
-    ctx.strokeStyle = "rgba(212, 166, 74, 0.35)";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(212, 166, 74, 0.42)";
+    ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    const cols = state.sandbox
-      ? [
-          { label: "MODE", val: "FREE-TUNE", color: "#46f0c8" },
-          { label: "RESISTANCE", val: `${(state.dial * 10).toFixed(2)} kΩ`, color: "#ffae34" },
-          { label: "FREQUENCY", val: `${Math.round(state.currentFreq)} Hz`, color: "#f4ebd9" },
-          { label: "CHIMES", val: `${state.cuckoosCaught}`, color: "#f2cf7e" }
-        ]
-      : [
-          { label: "SCORE", val: `${Math.floor(state.score).toLocaleString()}`, color: "#f2cf7e" },
-          { label: "COMBO", val: `x${state.comboMultiplier} (${state.combo})`, color: state.combo >= 8 ? "#46f0c8" : "#ffae34" },
-          { label: "TEMPO", val: `${Math.round(state.bpm)} BPM`, color: "#f4ebd9" },
-          { label: "CLOCK HOUR", val: `${state.hoursWound % 12 === 0 && state.hoursWound > 0 ? 12 : state.hoursWound % 12 || 12}:00`, color: "#46f0c8" }
-        ];
+    const timerPct = state.sandbox ? 1 : Math.max(0, Math.min(1, state.levelTimer / state.levelMaxTime));
+    const timerColor = state.sandbox
+      ? "#46f0c8"
+      : state.levelTimer <= 10
+      ? "#ff5340"
+      : state.levelTimer <= 20
+      ? "#ffae34"
+      : "#46f0c8";
 
-    const stripW = w - 64;
-    const colW = stripW / cols.length;
-    ctx.textBaseline = "middle";
+    const motorAPct = Math.max(0, Math.min(1, state.motorAVoltage / 12));
+    const motorBPct = Math.max(0, Math.min(1, state.motorBVoltage / 12));
 
-    cols.forEach((c, idx) => {
-      const cx = x + 32 + colW * idx + colW * 0.5;
+    const cells = [
+      {
+        label: "LEVEL",
+        val: state.sandbox ? "FREE" : `LV ${state.level}`,
+        color: "#f2cf7e"
+      },
+      {
+        label: "PHASE",
+        val: state.sandbox ? "BENCH" : `${state.phase} / ${state.phasesPerLevel}`,
+        color: "#f4ebd9",
+        pips: state.sandbox ? 0 : state.phase,
+        totalPips: state.phasesPerLevel
+      },
+      {
+        label: "SCORE",
+        val: `${Math.floor(state.score).toLocaleString()}`,
+        color: "#ffd66b"
+      },
+      {
+        label: "TIMER",
+        val: state.sandbox ? "∞" : this.formatTimer(state.levelTimer),
+        color: timerColor,
+        barPct: timerPct,
+        barColor: timerColor
+      },
+      {
+        label: "COMBO",
+        val: `${state.combo} (x${state.comboMultiplier})`,
+        color: state.combo >= 8 ? "#46f0c8" : state.combo >= 4 ? "#ffae34" : "#e6d8be"
+      },
+      {
+        label: "MOTOR A",
+        val: `${state.motorAVoltage.toFixed(2)}V`,
+        color: "#ffae34",
+        barPct: motorAPct,
+        barColor: "#ffae34"
+      },
+      {
+        label: "MOTOR B",
+        val: `${state.motorBVoltage.toFixed(2)}V`,
+        color: "#46f0c8",
+        barPct: motorBPct,
+        barColor: "#46f0c8"
+      }
+    ];
+
+    const pad = 5;
+    const drawCard = (c, cx, cy, cw, ch) => {
+      this.roundRectPath(ctx, cx, cy, cw, ch, 5);
+      ctx.fillStyle = "rgba(255, 240, 210, 0.035)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(212, 166, 74, 0.2)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      const midX = cx + cw * 0.5;
       ctx.textAlign = "center";
-      ctx.font = '700 10px "Consolas", "Courier New", monospace';
-      ctx.fillStyle = "#9c8d75";
-      ctx.fillText(c.label, cx, y + 17);
+      ctx.textBaseline = "middle";
 
-      ctx.font = '700 16px "Consolas", "Courier New", monospace';
+      // Label
+      ctx.font = `700 ${L.useTwoRowHud ? 9 : 9.5}px "Consolas", "Courier New", monospace`;
+      ctx.fillStyle = "#a39277";
+      ctx.fillText(c.label, midX, cy + ch * 0.24);
+
+      // Value
+      const valFontSize = L.useTwoRowHud ? 13 : cw < 105 ? 13.5 : 15;
+      ctx.font = `700 ${valFontSize}px "Consolas", "Courier New", monospace`;
       ctx.fillStyle = c.color;
-      ctx.fillText(c.val, cx, y + 36);
-    });
+      ctx.fillText(c.val, midX, cy + ch * (c.barPct !== undefined || c.pips ? 0.57 : 0.65));
+
+      // Optional phase pips
+      if (c.totalPips) {
+        const pipGap = 11;
+        const startX = midX - ((c.totalPips - 1) * pipGap) * 0.5;
+        const pipY = cy + ch * 0.83;
+        for (let i = 1; i <= c.totalPips; i++) {
+          ctx.beginPath();
+          ctx.arc(startX + (i - 1) * pipGap, pipY, 2.7, 0, Math.PI * 2);
+          ctx.fillStyle = i <= c.pips ? "#46f0c8" : "rgba(255, 255, 255, 0.14)";
+          ctx.fill();
+        }
+      }
+
+      // Optional progress / voltage meter bar
+      if (c.barPct !== undefined) {
+        const bw = Math.max(24, cw - 14);
+        const bx = midX - bw * 0.5;
+        const by = cy + ch - 7;
+        ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+        ctx.fillRect(bx, by, bw, 3.2);
+        ctx.fillStyle = c.barColor;
+        ctx.fillRect(bx, by, bw * c.barPct, 3.2);
+      }
+    };
+
+    if (L.useTwoRowHud) {
+      const rowGap = 4;
+      const rowH = (hudH - pad * 2 - rowGap) * 0.5;
+      const topRow = cells.slice(0, 4);
+      const botRow = cells.slice(4);
+
+      const topW = (hudW - pad * 2 - rowGap * (topRow.length - 1)) / topRow.length;
+      topRow.forEach((c, idx) => {
+        drawCard(c, hudX + pad + idx * (topW + rowGap), hudY + pad, topW, rowH);
+      });
+
+      const botW = (hudW - pad * 2 - rowGap * (botRow.length - 1)) / botRow.length;
+      botRow.forEach((c, idx) => {
+        drawCard(c, hudX + pad + idx * (botW + rowGap), hudY + pad + rowH + rowGap, botW, rowH);
+      });
+    } else {
+      const gap = 5;
+      const cardW = (hudW - pad * 2 - gap * (cells.length - 1)) / cells.length;
+      const cardH = hudH - pad * 2;
+      cells.forEach((c, idx) => {
+        drawCard(c, hudX + pad + idx * (cardW + gap), hudY + pad, cardW, cardH);
+      });
+    }
   }
 
   drawClockModule(ctx, L, state) {

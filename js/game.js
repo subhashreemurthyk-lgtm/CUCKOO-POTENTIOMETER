@@ -90,6 +90,13 @@ class CuckooPotentiometerGame {
       beatIndex: 0,
       spawnBeatCooldown: 1,
       gearAngle: 0,
+      level: 1,
+      phase: 1,
+      phasesPerLevel: 3,
+      levelMaxTime: 60,
+      levelTimer: 60,
+      motorAVoltage: 6.0,
+      motorBVoltage: 6.0,
       hoursWound: 0,
       pulsesInHour: 0,
       exactCount: 0,
@@ -409,7 +416,7 @@ class CuckooPotentiometerGame {
     }
   }
 
-  triggerGameOver() {
+  triggerGameOver(customReason = null) {
     this.mode = "gameover";
     this.audio.updateResonance(false, this.state.dial);
     this.audio.playOverload();
@@ -429,7 +436,8 @@ class CuckooPotentiometerGame {
     this.ui.goExact.textContent = `${this.state.exactCount}`;
     this.ui.goAccuracy.textContent = `${acc}%`;
     this.ui.goReason.textContent =
-      `Thermal coil reached 100% overload at ${Math.round(this.state.bpm)} BPM after ${this.state.hoursWound} wound hours.`;
+      customReason ||
+      `Thermal coil reached 100% overload on Level ${this.state.level} (Phase ${this.state.phase}) at ${Math.round(this.state.bpm)} BPM.`;
 
     this.setOverlay("gameover");
   }
@@ -439,8 +447,9 @@ class CuckooPotentiometerGame {
     const cfg = s.cfg;
     const travel = Math.max(1.45, cfg.travelTime * (cfg.baseBpm / s.bpm));
 
-    const allowWave = s.totalHits >= 4;
-    const isWave = allowWave && Math.random() < 0.28;
+    const allowWave = s.totalHits >= 4 || s.phase >= 2 || s.level > 1;
+    const waveChance = s.phase === 3 ? 0.36 : 0.25;
+    const isWave = allowWave && Math.random() < waveChance;
 
     const target = forcedTarget !== null ? forcedTarget : 0.1 + Math.random() * 0.8;
 
@@ -537,6 +546,7 @@ class CuckooPotentiometerGame {
       const pts = 450 * s.comboMultiplier;
       s.score += pts;
       s.overload = Math.max(0, s.overload - 22);
+      s.levelTimer = Math.min(s.levelMaxTime, s.levelTimer + 5.0);
       s.shake = Math.max(s.shake, 5);
       this.audio.playChimeSuccess();
       this.spawnBurst(bx, by, "#ffd646", 24);
@@ -566,9 +576,13 @@ class CuckooPotentiometerGame {
   advanceHourWinding() {
     const s = this.state;
     s.pulsesInHour += 1;
+    s.phase = Math.min(s.phasesPerLevel, 1 + Math.floor(s.pulsesInHour / 4));
     if (s.pulsesInHour >= 12) {
       s.pulsesInHour = 0;
       s.hoursWound += 1;
+      s.level += 1;
+      s.phase = 1;
+      s.levelTimer = s.levelMaxTime;
       s.bpm = Math.min(s.cfg.maxBpm, s.cfg.baseBpm + s.hoursWound * 6);
       this.spawnCuckooEvent();
     }
@@ -691,6 +705,7 @@ class CuckooPotentiometerGame {
             const pts = 150 * s.comboMultiplier;
             s.score += pts;
             s.overload = Math.max(0, s.overload - s.cfg.heatCoolExact);
+            s.levelTimer = Math.min(s.levelMaxTime, s.levelTimer + 0.8);
             this.advanceHourWinding();
             this.audio.playLock("exact", s.dial);
             this.spawnBurst(pos.x, pos.y, "#46f0c8", 16);
@@ -790,6 +805,18 @@ class CuckooPotentiometerGame {
       this.audio.updateResonance(activeWaveHolding, s.dial, activeWaveError);
     }
 
+    // Countdown timer & real-time Motor A / Motor B voltage telemetry
+    if (!s.sandbox) {
+      s.levelTimer = Math.max(0, s.levelTimer - dt);
+    }
+    const ripple = Math.sin(s.time * 16) * 0.08 * (0.4 + s.comboMultiplier * 0.1);
+    const targetMotorA = Math.max(0, Math.min(12, s.dial * 12.0 + ripple));
+    const cuckooBoost = s.cuckoo && !s.cuckoo.resolved ? 2.2 : activeWaveHolding ? 1.4 : 0;
+    const targetMotorB = Math.max(0, Math.min(12, (1 - s.dial) * 12.0 + cuckooBoost - ripple * 0.6));
+    const slew = Math.min(1, dt * 12);
+    s.motorAVoltage += (targetMotorA - s.motorAVoltage) * slew;
+    s.motorBVoltage += (targetMotorB - s.motorBVoltage) * slew;
+
     // Update particles & floating texts
     for (const pt of s.particles) pt.update(dt);
     s.particles = s.particles.filter((pt) => pt.life > 0);
@@ -800,6 +827,10 @@ class CuckooPotentiometerGame {
     // Check Game Over
     if (!s.sandbox && s.overload >= 100) {
       this.triggerGameOver();
+    } else if (!s.sandbox && s.levelTimer <= 0) {
+      this.triggerGameOver(
+        `Calibration countdown expired on Level ${s.level} (Phase ${s.phase}) before completing the hour.`
+      );
     }
   }
 
