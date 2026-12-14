@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Level 5: Master Clockmaker</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --page: #f1eadb;
+            --ink: #3b2418;
+            --btn: #ffffff;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                color-scheme: dark;
+                --page: #22150f;
+                --ink: #f1eadb;
+                --btn: #4a2f22;
+            }
+        }
+
+        body {
+            margin: 0;
+            padding: 12px;
+            background: var(--page);
+            color: var(--ink);
+            font-family: Georgia, serif;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 1.3rem;
+            margin: 4px 0 8px;
+        }
+
+        canvas {
+            width: 100%;
+            max-width: 800px;
+            border-radius: 8px;
+        }
+
+        #pad {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        button {
+            font: inherit;
+            font-size: 1.1rem;
+            padding: 14px 18px;
+            border: 2px solid var(--ink);
+            border-radius: 10px;
+            background: var(--btn);
+            color: var(--ink);
+            touch-action: none;
+            user-select: none;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Level 5: Master Clockmaker</h1>
+    <canvas id="game" width="800" height="450"></canvas>
+    <div id="pad">
+        <button data-key="left">Left</button>
+        <button data-key="right">Right</button>
+        <button data-key="jump">Jump</button>
+        <button data-key="turn">Turn</button>
+    </div>
+    <p>Arrows or A/D to move, Space to jump, hold E at a knob and release on the target.</p>
+
+    <script>
+        const ctx = document.getElementById("game").getContext("2d");
+        const FLOOR = 400, CEIL = 40;
+
+        const phases = [
+            {
+                name: "Winding up", pots: [[400, 40]],
+                weights: [[220, 3.2, 0], [580, 3.0, 1.5]], gears: [], pends: []
+            },
+            {
+                name: "Gear train", pots: [[500, 70]],
+                weights: [], gears: [[170, 1.5], [390, -1.7], [610, 1.9]], pends: []
+            },
+            {
+                name: "Cuckoo tower", pots: [[130, 25], [660, 80]],
+                weights: [[240, 2.9, 0], [540, 2.7, 1.2]], gears: [], pends: [[395, 0.6, 2.2]]
+            },
+            {
+                name: "Master clock", pots: [[110, 30], [400, 60], [700, 90]], limit: 60,
+                weights: [[180, 2.8, 0.5], [640, 2.6, 1.4]], gears: [[285, 1.8]], pends: [[550, 0.6, 2.4]]
+            }
+        ];
+
+        let state = "start", phase = 0, lives = 4, t = 0, message = "";
+        let player, pots, turning = null;
+        const keys = {};
+
+        function loadPhase() {
+            player = { x: 30, y: FLOOR - 28, w: 22, h: 28, vy: 0 };
+            pots = phases[phase].pots.map(([x, target]) => ({ x, target, value: 0, locked: false }));
+            t = 0;
+            turning = null;
+        }
+
+        function start() { phase = 0; lives = 4; message = ""; loadPhase(); state = "play"; }
+
+        function die(why) {
+            lives--;
+            message = why;
+            if (lives <= 0) state = "lost";
+            else loadPhase();
+        }
+
+        const map = {
+            ArrowLeft: "left", a: "left", ArrowRight: "right", d: "right",
+            ArrowUp: "jump", w: "jump", " ": "jump", e: "turn", Enter: "start"
+        };
+        const keyName = e => map[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+
+        function press(k) {
+            if (state !== "play") {
+                if (k === "start" || k === "jump") start();
+                return;
+            }
+            if (k === "jump" && player.y >= FLOOR - player.h) player.vy = -520;
+        }
+
+        addEventListener("keydown", e => {
+            const k = keyName(e);
+            if (!k) return;
+            e.preventDefault();
+            if (!e.repeat) press(k);
+            keys[k] = true;
+        });
+        addEventListener("keyup", e => keys[keyName(e)] = false);
+        document.querySelectorAll("button").forEach(b => {
+            const k = b.dataset.key;
+            b.onpointerdown = () => { keys[k] = true; press(k); };
+            b.onpointerup = b.onpointerleave = b.onpointercancel = () => keys[k] = false;
+        });
+
+        // Cuckoo weight: waits, drops, rests, rises
+        function weightY(period, offset) {
+            const s = (t + offset) % period - (period - 1.6);
+            if (s < 0) return CEIL;
+            if (s < 0.25) return CEIL + 320 * (s / 0.25);
+            if (s < 0.75) return 360;
+            return 360 - 320 * ((s - 0.75) / 0.85);
+        }
+
+        function touches(cx, cy, r) {
+            const p = player;
+            const nx = Math.max(p.x, Math.min(cx, p.x + p.w));
+            const ny = Math.max(p.y, Math.min(cy, p.y + p.h));
+            return Math.hypot(cx - nx, cy - ny) < r;
+        }
+
+        const bob = ([x, amp, speed]) => {
+            const a = amp * Math.sin(speed * t);
+            return [x + Math.sin(a) * 330, CEIL + Math.cos(a) * 330];
+        };
+
+        function update(dt) {
+            if (state !== "play") return;
+            t += dt;
+            const ph = phases[phase], p = player;
+
+            const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+            p.x = Math.max(0, Math.min(800 - p.w, p.x + dir * 220 * dt));
+            p.vy += 1400 * dt;
+            p.y += p.vy * dt;
+            if (p.y > FLOOR - p.h) { p.y = FLOOR - p.h; p.vy = 0; }
+
+            // Potentiometers must be set from left to right
+            const next = pots.find(k => !k.locked);
+            if (keys.turn && next && Math.abs(p.x + p.w / 2 - next.x) < 25) {
+                next.value = (next.value + 35 * dt) % 100;
+                turning = next;
+            } else if (turning) {
+                if (Math.abs(turning.value - turning.target) <= 5) turning.locked = true;
+                turning = null;
+            }
+
+            for (const [x, period, offset] of ph.weights) {
+                const y = weightY(period, offset);
+                if (p.x < x + 23 && p.x + p.w > x - 23 && p.y < y + 40 && p.y + p.h > y)
+                    return die("Crushed by a cuckoo weight");
+            }
+            for (const [x, speed] of ph.gears) {
+                for (let arm = 0; arm < 2; arm++) {
+                    const a = speed * t + arm * Math.PI;
+                    for (let d = 10; d <= 55; d += 5)
+                        if (touches(x + Math.cos(a) * d, 330 + Math.sin(a) * d, 7))
+                            return die("Caught in a gear");
+                }
+            }
+            for (const pen of ph.pends)
+                if (touches(...bob(pen), 17)) return die("Hit by a pendulum");
+
+            if (ph.limit && t > ph.limit) return die("The clock struck twelve");
+
+            if (pots.every(k => k.locked) && p.x + p.w > 750) {
+                message = "";
+                if (phase === phases.length - 1) state = "won";
+                else { phase++; loadPhase(); }
+            }
+        }
+
+        function box(color, x, y, w, h) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
+        function circle(color, x, y, r) {
+            ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        }
+        function line(color, width, x1, y1, x2, y2) {
+            ctx.strokeStyle = color; ctx.lineWidth = width;
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        }
+        function text(s, x, y, size = 18, color = "#f1eadb", align = "center") {
+            ctx.fillStyle = color; ctx.textAlign = align;
+            ctx.font = `bold ${size}px Georgia, serif`;
+            ctx.fillText(s, x, y);
+        }
+
+        function draw() {
+            box("#4a2f22", 0, 0, 800, 450);
+            circle("#5a3b2b", 400, 215, 150);
+            line("#8a6848", 8, 400, 215, 400 + Math.sin(t) * 120, 215 - Math.cos(t) * 120);
+            line("#8a6848", 10, 400, 215, 400 + Math.sin(t / 12) * 80, 215 - Math.cos(t / 12) * 80);
+            box("#22150f", 0, FLOOR, 800, 50);
+            box("#22150f", 0, 0, 800, CEIL);
+
+            if (state !== "play") {
+                const title = state === "won" ? "You are the Master Clockmaker!" :
+                    state === "lost" ? "Out of lives" : "Master Clockmaker";
+                text(title, 400, 200, 34, "#e6b44c");
+                text("Set every knob from left to right, then reach the door.", 400, 245);
+                text("Press Enter or Jump to play", 400, 285, 18, "#9fd8c4");
+                return;
+            }
+
+            const ph = phases[phase];
+            const next = pots.find(k => !k.locked);
+
+            pots.forEach(k => {
+                const color = k.locked ? "#7fd18b" : k === next ? "#e6b44c" : "#8a6848";
+                const a = (k.value / 100) * Math.PI * 2;
+                circle(color, k.x, 300, 20);
+                line("#22150f", 4, k.x, 300, k.x + Math.sin(a) * 18, 300 - Math.cos(a) * 18);
+                text(`${Math.round(k.value)} / ${k.target}`, k.x, 270, 15, color);
+            });
+
+            ph.weights.forEach(([x, period, offset]) => {
+                const y = weightY(period, offset);
+                const s = (t + offset) % period - (period - 1.6);
+                const shake = s < 0 && s > -0.5 ? Math.sin(t * 60) * 3 : 0;  // warning
+                line("#c9b79c", 2, x, CEIL, x + shake, y);
+                box(shake ? "#e8705f" : "#b07a3c", x - 23 + shake, y, 46, 40);
+            });
+
+            ph.gears.forEach(([x, speed]) => {
+                for (let arm = 0; arm < 2; arm++) {
+                    const a = speed * t + arm * Math.PI;
+                    line("#aab2b8", 14, x, 330, x + Math.cos(a) * 55, 330 + Math.sin(a) * 55);
+                }
+                circle("#d5dade", x, 330, 16);
+            });
+
+            ph.pends.forEach(pen => {
+                const [x, y] = bob(pen);
+                line("#e6b44c", 3, pen[0], CEIL, x, y);
+                circle("#e6b44c", x, y, 17);
+            });
+
+            box(next ? "#7a4a3a" : "#7fd18b", 750, FLOOR - 46, 30, 46);
+            box("#ffffff", player.x, player.y, player.w, player.h);
+            box("#22150f", player.x + 12, player.y + 7, 6, 5);
+
+            text(`Phase ${phase + 1}/4: ${ph.name}`, 12, 26, 18, "#f1eadb", "left");
+            text(`Lives: ${lives}`, 788, 26, 18, "#f1eadb", "right");
+            if (ph.limit) text(`Time: ${Math.ceil(ph.limit - t)}`, 400, 26, 20, "#e8705f");
+            if (message && t < 1.5) text(message, 400, 100, 20, "#ff9b8a");
+        }
+
+        let last = performance.now(), acc = 0;
+        function loop(now) {
+            acc += Math.min((now - last) / 1000, 0.1);
+            last = now;
+            while (acc >= 1 / 120) { update(1 / 120); acc -= 1 / 120; }
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        loadPhase();
+        requestAnimationFrame(loop);
+    </script>
+</body>
+
+</html>
