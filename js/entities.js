@@ -41,6 +41,34 @@ const DIFFICULTIES = {
   }
 };
 
+/**
+ * Computes exact series potentiometer voltage division between Motor A and Motor B:
+ * V_A = V_supply * (R_A / R_total), V_B = V_supply * (R_B / R_total), where V_A + V_B = V_supply.
+ */
+function calculateVoltageDivision(wiperRatio, supplyVoltage = 12.0, totalResistanceKOhm = 10.0) {
+  const w = Math.max(0, Math.min(1, Number(wiperRatio) || 0));
+  const rA = w * totalResistanceKOhm;
+  const rB = (1 - w) * totalResistanceKOhm;
+  const rTotal = rA + rB || totalResistanceKOhm;
+  const shareA = rA / rTotal;
+  const shareB = rB / rTotal;
+  const voltageA = supplyVoltage * shareA;
+  const voltageB = supplyVoltage * shareB;
+
+  return {
+    supplyVoltage,
+    totalResistanceKOhm: rTotal,
+    rA,
+    rB,
+    shareA,
+    shareB,
+    pctA: shareA * 100,
+    pctB: shareB * 100,
+    voltageA,
+    voltageB
+  };
+}
+
 class PulseNode {
   /**
    * @param {object} opts

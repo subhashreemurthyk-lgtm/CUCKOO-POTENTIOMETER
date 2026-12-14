@@ -376,8 +376,9 @@ class GameRenderer {
       ? "#ffae34"
       : "#46f0c8";
 
-    const motorAPct = Math.max(0, Math.min(1, state.motorAVoltage / 12));
-    const motorBPct = Math.max(0, Math.min(1, state.motorBVoltage / 12));
+    const div = state.voltageDivision || calculateVoltageDivision(state.dial, 12.0, 10.0);
+    const motorAPct = div.shareA;
+    const motorBPct = div.shareB;
 
     const cells = [
       {
@@ -411,14 +412,16 @@ class GameRenderer {
       },
       {
         label: "MOTOR A",
-        val: `${state.motorAVoltage.toFixed(2)}V`,
+        val: `${div.voltageA.toFixed(2)}V`,
+        subVal: `${Math.round(div.pctA)}%`,
         color: "#ffae34",
         barPct: motorAPct,
         barColor: "#ffae34"
       },
       {
         label: "MOTOR B",
-        val: `${state.motorBVoltage.toFixed(2)}V`,
+        val: `${div.voltageB.toFixed(2)}V`,
+        subVal: `${Math.round(div.pctB)}%`,
         color: "#46f0c8",
         barPct: motorBPct,
         barColor: "#46f0c8"
@@ -443,11 +446,12 @@ class GameRenderer {
       ctx.fillStyle = "#a39277";
       ctx.fillText(c.label, midX, cy + ch * 0.24);
 
-      // Value
+      // Value (with optional share percentage on wide cards)
       const valFontSize = L.useTwoRowHud ? 13 : cw < 105 ? 13.5 : 15;
       ctx.font = `700 ${valFontSize}px "Consolas", "Courier New", monospace`;
       ctx.fillStyle = c.color;
-      ctx.fillText(c.val, midX, cy + ch * (c.barPct !== undefined || c.pips ? 0.57 : 0.65));
+      const displayText = c.subVal && cw >= 112 ? `${c.val} ${c.subVal}` : c.val;
+      ctx.fillText(displayText, midX, cy + ch * (c.barPct !== undefined || c.pips ? 0.57 : 0.65));
 
       // Optional phase pips
       if (c.totalPips) {
@@ -1056,8 +1060,11 @@ class GameRenderer {
     const b = state.beginner;
     const targetObj = b.targets[Math.min(b.stepIndex, b.targets.length - 1)];
     const targetDial = targetObj ? targetObj.dialTarget : 0.5;
-    const targetVA = targetDial * 12.0;
-    const targetVB = (1 - targetDial) * 12.0;
+    const div = state.voltageDivision || calculateVoltageDivision(state.dial, 12.0, 10.0);
+    const targetDiv = calculateVoltageDivision(targetDial, div.supplyVoltage, div.totalResistanceKOhm);
+    const targetVA = targetDiv.voltageA;
+    const targetVB = targetDiv.voltageB;
+    const vTol = b.voltageTol || b.tol * div.supplyVoltage;
 
     // Bezel
     this.roundRectPath(ctx, x - 4, y - 4, w + 8, h + 8, 10);
@@ -1104,7 +1111,11 @@ class GameRenderer {
 
     ctx.textAlign = "right";
     ctx.fillStyle = "#f2cf7e";
-    ctx.fillText(`STEP ${Math.min(b.stepIndex + 1, b.totalSteps)}/${b.totalSteps} • ${targetObj.label.toUpperCase()}`, x + w - 10, y + 12);
+    ctx.fillText(
+      `STEP ${Math.min(b.stepIndex + 1, b.totalSteps)}/${b.totalSteps} • ${targetObj.label.toUpperCase()} (TOL ±${vTol.toFixed(2)}V)`,
+      x + w - 10,
+      y + 12
+    );
 
     // Circuit Geometry
     const midX = x + w * 0.5;
@@ -1176,8 +1187,8 @@ class GameRenderer {
     ctx.fillStyle = "#d9c7a6";
     ctx.fillText("POT 12V", midX, circuitY - 24);
 
-    // Brass Terminal Lugs: Node A & Node B
-    const drawNodeLug = (nx, label, color) => {
+    // Brass Terminal Lugs: Node A & Node B with series arm resistances
+    const drawNodeLug = (nx, label, resLabel, color) => {
       ctx.beginPath();
       ctx.arc(nx, circuitY, 6, 0, Math.PI * 2);
       ctx.fillStyle = color;
@@ -1188,13 +1199,54 @@ class GameRenderer {
 
       ctx.font = '700 8.5px "Consolas", monospace';
       ctx.fillStyle = color;
-      ctx.fillText(label, nx, circuitY + 15);
+      ctx.fillText(label, nx, circuitY + 14);
+      ctx.font = '600 8px "Consolas", monospace';
+      ctx.fillStyle = "#cbbca0";
+      ctx.fillText(resLabel, nx, circuitY - 12);
     };
-    drawNodeLug(nodeAx, "NODE A", "#ffae34");
-    drawNodeLug(nodeBx, "NODE B", "#46f0c8");
+    drawNodeLug(nodeAx, "NODE A", `${div.rA.toFixed(1)}kΩ`, "#ffae34");
+    drawNodeLug(nodeBx, "NODE B", `${div.rB.toFixed(1)}kΩ`, "#46f0c8");
+
+    // Compact 12V Voltage Distribution Split Bar (Motor A share vs Motor B share)
+    const track = L.wiperTrack || {
+      x: x + Math.max(28, w * 0.1),
+      y: y + h - 40,
+      w: w - Math.max(28, w * 0.1) * 2,
+      h: 16
+    };
+    const distY = circuitY + 30;
+    if (!isTight && track.y - (distY + 26) >= 16) {
+      const distW = Math.min(180, w * 0.34);
+      const distX = midX - distW * 0.5;
+      const distH = 8;
+      this.roundRectPath(ctx, distX, distY, distW, distH, 4);
+      ctx.fillStyle = "#0e1513";
+      ctx.fill();
+      ctx.fillStyle = "#ffae34";
+      ctx.fillRect(distX + 1, distY + 1, Math.max(0, (distW - 2) * div.shareA), distH - 2);
+      ctx.fillStyle = "#46f0c8";
+      ctx.fillRect(
+        distX + 1 + (distW - 2) * div.shareA,
+        distY + 1,
+        Math.max(0, (distW - 2) * div.shareB),
+        distH - 2
+      );
+      ctx.strokeStyle = "rgba(212, 166, 74, 0.4)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(distX, distY, distW, distH);
+
+      ctx.font = '700 8px "Consolas", monospace';
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#e8dbc2";
+      ctx.fillText(
+        `12V SPLIT: A ${Math.round(div.pctA)}% | B ${Math.round(div.pctB)}%`,
+        midX,
+        distY - 7
+      );
+    }
 
     // Draw Connected Motors A & B
-    const drawMotor = (mx, my, angle, voltage, targetV, title, color) => {
+    const drawMotor = (mx, my, angle, voltage, pct, targetV, title, color) => {
       // Stator casing
       ctx.beginPath();
       ctx.arc(mx, my, motorR + 4, 0, Math.PI * 2);
@@ -1237,23 +1289,17 @@ class GameRenderer {
 
       ctx.font = '700 11px "Consolas", monospace';
       ctx.fillStyle = color;
-      ctx.fillText(`${voltage.toFixed(2)}V`, mx, my + motorR + 12);
+      ctx.fillText(`${voltage.toFixed(2)}V (${Math.round(pct)}%)`, mx, my + motorR + 12);
 
       ctx.font = '600 9px "Consolas", monospace';
       ctx.fillStyle = "#9fb3ac";
-      ctx.fillText(`TGT ${targetV.toFixed(2)}V`, mx, my + motorR + 22);
+      ctx.fillText(`TGT ${targetV.toFixed(2)}V ±${vTol.toFixed(2)}`, mx, my + motorR + 22);
     };
 
-    drawMotor(motorAx, circuitY, b.motorAAngle, state.motorAVoltage, targetVA, "MOTOR A", "#ffae34");
-    drawMotor(motorBx, circuitY, b.motorBAngle, state.motorBVoltage, targetVB, "MOTOR B", "#46f0c8");
+    drawMotor(motorAx, circuitY, b.motorAAngle, div.voltageA, div.pctA, targetVA, "MOTOR A", "#ffae34");
+    drawMotor(motorBx, circuitY, b.motorBAngle, div.voltageB, div.pctB, targetVB, "MOTOR B", "#46f0c8");
 
     // Bottom Movable Potentiometer Wiper Contact Track
-    const track = L.wiperTrack || {
-      x: x + Math.max(28, w * 0.1),
-      y: y + h - 40,
-      w: w - Math.max(28, w * 0.1) * 2,
-      h: 16
-    };
     const barX = track.x;
     const barW = track.w;
     const barY = track.y;

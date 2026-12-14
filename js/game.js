@@ -74,11 +74,19 @@ class CuckooPotentiometerGame {
 
   createInitialState(sandbox = false) {
     const cfg = DIFFICULTIES[this.selectedDifficulty] || DIFFICULTIES.horologist;
+    const supplyVoltage = 12.0;
+    const totalResistanceKOhm = 10.0;
+    const initialDiv = calculateVoltageDivision(0.5, supplyVoltage, totalResistanceKOhm);
+    const beginnerTol = Math.max(0.055, Math.min(0.085, cfg.tunedTol * 0.95));
+
     return {
       sandbox,
       cfg,
       time: 0,
       dial: 0.5,
+      supplyVoltage,
+      totalResistanceKOhm,
+      voltageDivision: initialDiv,
       currentFreq: this.audio.normToFreq(0.5),
       score: 0,
       combo: 0,
@@ -95,8 +103,8 @@ class CuckooPotentiometerGame {
       phasesPerLevel: 3,
       levelMaxTime: sandbox ? 60 : 90,
       levelTimer: sandbox ? 60 : 90,
-      motorAVoltage: 6.0,
-      motorBVoltage: 6.0,
+      motorAVoltage: initialDiv.voltageA,
+      motorBVoltage: initialDiv.voltageB,
       beginner: {
         active: !sandbox,
         stepIndex: 0,
@@ -104,14 +112,15 @@ class CuckooPotentiometerGame {
         holdProgress: 0,
         holdRequired: 0.75,
         inZone: false,
-        tol: Math.max(0.06, cfg.tunedTol * 1.15),
+        tol: beginnerTol,
+        voltageTol: beginnerTol * supplyVoltage,
         targets: [
-          { dialTarget: 0.35, label: "Power Motor B" },
-          { dialTarget: 0.50, label: "Equal Balance" },
-          { dialTarget: 0.70, label: "Drive Motor A" },
-          { dialTarget: 0.25, label: "High Load Motor B" },
-          { dialTarget: 0.80, label: "Surge Motor A" },
-          { dialTarget: 0.50, label: "Final Equal Balance" }
+          { dialTarget: 0.35, label: "Power Motor B", entryAwarded: false },
+          { dialTarget: 0.50, label: "Equal Balance", entryAwarded: false },
+          { dialTarget: 0.70, label: "Drive Motor A", entryAwarded: false },
+          { dialTarget: 0.25, label: "High Load Motor B", entryAwarded: false },
+          { dialTarget: 0.80, label: "Surge Motor A", entryAwarded: false },
+          { dialTarget: 0.50, label: "Final Equal Balance", entryAwarded: false }
         ],
         motorAAngle: 0,
         motorBAngle: 0
@@ -462,6 +471,14 @@ class CuckooPotentiometerGame {
     const clamped = Math.max(0, Math.min(1, norm));
     this.state.dial = clamped;
     this.state.currentFreq = this.audio.normToFreq(clamped);
+    const div = calculateVoltageDivision(
+      clamped,
+      this.state.supplyVoltage,
+      this.state.totalResistanceKOhm
+    );
+    this.state.voltageDivision = div;
+    this.state.motorAVoltage = div.voltageA;
+    this.state.motorBVoltage = div.voltageB;
     this.audio.playDetent(clamped);
   }
 
@@ -790,19 +807,42 @@ class CuckooPotentiometerGame {
     const current = b.targets[b.stepIndex];
     if (!current) return { activeWaveHolding: false, activeWaveError: 0 };
 
-    const err = Math.abs(s.dial - current.dialTarget);
-    b.inZone = err <= b.tol;
+    const targetDiv = calculateVoltageDivision(
+      current.dialTarget,
+      s.supplyVoltage,
+      s.totalResistanceKOhm
+    );
+    const errA = Math.abs(s.motorAVoltage - targetDiv.voltageA);
+    const errB = Math.abs(s.motorBVoltage - targetDiv.voltageB);
+    const maxVErr = Math.max(errA, errB);
+    const normErr = maxVErr / s.supplyVoltage;
+
+    b.inZone = errA <= b.voltageTol && errB <= b.voltageTol;
 
     if (b.inZone) {
+      // Award immediate tolerance-entry points once per target
+      if (!current.entryAwarded) {
+        current.entryAwarded = true;
+        const entryPts = 50 * s.comboMultiplier;
+        s.score += entryPts;
+        this.audio.playLock("tuned", s.dial);
+        const L = this.renderer.layout;
+        if (L) {
+          const cx = L.scope.x + L.scope.w * 0.5;
+          const cy = L.scope.y + L.scope.h * 0.5;
+          s.floatingTexts.push(new FloatingText(cx, cy - 30, `IN TOLERANCE +${entryPts}`, "#ffd66b", 0.95));
+        }
+      }
+
       b.holdProgress = Math.min(1, b.holdProgress + dt / b.holdRequired);
       if (b.holdProgress >= 1) {
         this.completeBeginnerStep();
       }
-      return { activeWaveHolding: true, activeWaveError: err };
+      return { activeWaveHolding: true, activeWaveError: normErr };
     }
 
     b.holdProgress = Math.max(0, b.holdProgress - dt * 1.4);
-    return { activeWaveHolding: false, activeWaveError: err };
+    return { activeWaveHolding: false, activeWaveError: normErr };
   }
 
   spawnBurst(x, y, color, count = 12) {
@@ -1055,24 +1095,14 @@ class CuckooPotentiometerGame {
       this.audio.updateResonance(activeWaveHolding, s.dial, activeWaveError);
     }
 
-    // Countdown timer & real-time Motor A / Motor B voltage telemetry
+    // Countdown timer & exact series voltage division telemetry for Motor A / Motor B
     if (!s.sandbox) {
       s.levelTimer = Math.max(0, s.levelTimer - dt);
     }
-    const isBeginner = !s.sandbox && s.beginner.active;
-    const ripple = Math.sin(s.time * 16) * (isBeginner ? 0.03 : 0.08 * (0.4 + s.comboMultiplier * 0.1));
-    const targetMotorA = Math.max(0, Math.min(12, s.dial * 12.0 + ripple));
-    const cuckooBoost = isBeginner
-      ? 0
-      : s.cuckoo && !s.cuckoo.resolved
-      ? 2.2
-      : activeWaveHolding
-      ? 1.4
-      : 0;
-    const targetMotorB = Math.max(0, Math.min(12, (1 - s.dial) * 12.0 + cuckooBoost - ripple * 0.6));
-    const slew = Math.min(1, dt * 12);
-    s.motorAVoltage += (targetMotorA - s.motorAVoltage) * slew;
-    s.motorBVoltage += (targetMotorB - s.motorBVoltage) * slew;
+    const div = calculateVoltageDivision(s.dial, s.supplyVoltage, s.totalResistanceKOhm);
+    s.voltageDivision = div;
+    s.motorAVoltage = div.voltageA;
+    s.motorBVoltage = div.voltageB;
 
     // Spin Motor A and Motor B rotors proportionally to their live voltages
     s.beginner.motorAAngle += dt * (0.6 + s.motorAVoltage * 0.65);
