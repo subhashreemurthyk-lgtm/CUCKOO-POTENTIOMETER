@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Level 4: Pendulum Storm</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --page: #e8ecf8;
+            --ink: #232845;
+            --btn: #ffffff;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                color-scheme: dark;
+                --page: #151830;
+                --ink: #e8ecf8;
+                --btn: #2d3358;
+            }
+        }
+
+        body {
+            margin: 0;
+            padding: 12px;
+            background: var(--page);
+            color: var(--ink);
+            font-family: "Trebuchet MS", sans-serif;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 1.3rem;
+            margin: 4px 0 8px;
+        }
+
+        canvas {
+            width: 100%;
+            max-width: 800px;
+            border-radius: 8px;
+        }
+
+        #pad {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        button {
+            font: inherit;
+            font-size: 1.1rem;
+            padding: 14px 18px;
+            border: 2px solid var(--ink);
+            border-radius: 10px;
+            background: var(--btn);
+            color: var(--ink);
+            touch-action: none;
+            user-select: none;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Level 4: Pendulum Storm</h1>
+    <canvas id="game" width="800" height="450"></canvas>
+    <div id="pad">
+        <button data-key="left">Left</button>
+        <button data-key="right">Right</button>
+        <button data-key="jump">Jump</button>
+        <button data-key="flip">Flip</button>
+    </div>
+    <p>Arrows or A/D to move, Space to jump, G to flip gravity (phases 3 and 4), Enter to start.</p>
+
+    <script>
+        const cv = document.getElementById("game");
+        const ctx = cv.getContext("2d");
+        const FLOOR = 400, CEIL = 40;
+
+        // Pendulum: pivot x,y | len | amp (radians) | speed | offset | inv = swings upward
+        const P = (x, len, amp, speed, offset, inv = false) =>
+            ({ x, y: inv ? FLOOR : CEIL, len, amp, speed, offset, inv });
+        // Voltage cell: pulse = can only be collected while lit
+        const C = (x, y, v, pulse = false) => ({ x, y, v, pulse });
+
+        const phases = [
+            {
+                name: "First swing", target: 30, flip: false,
+                walls: [], zaps: [],
+                pendulums: [P(300, 330, .7, 2.0, 0), P(540, 330, .7, 2.3, 1.6)],
+                cells: [C(180, 380, 10), C(420, 380, 10), C(660, 380, 10)]
+            },
+
+            {
+                name: "Split route", target: 60, flip: false,
+                walls: [[170, 320, 90, 12], [320, 245, 90, 12], [480, 245, 90, 12]],
+                zaps: [{ x: 280, w: 240, on: 1.2, off: 1.5 }],
+                pendulums: [P(445, 180, .9, 2.2, 0), P(620, 330, .65, 2.4, 1)],
+                cells: [C(120, 380, 10), C(340, 380, 10), C(460, 380, 10),
+                C(365, 220, 20), C(525, 220, 20), C(690, 380, 10)]
+            },
+
+            {
+                name: "Upside down", target: 70, flip: true,
+                walls: [[390, 150, 20, 250]], zaps: [],
+                pendulums: [P(200, 330, .7, 2.2, 0), P(400, 345, .6, 2.0, 1.5, true), P(620, 330, .7, 2.5, 2)],
+                cells: [C(200, 380, 20, true), C(300, 60, 10), C(400, 60, 20, true), C(620, 380, 20, true)]
+            },
+
+            {
+                name: "The storm", target: 100, flip: true,
+                walls: [[270, 150, 18, 250], [520, 40, 18, 250]],
+                zaps: [{ x: 560, w: 50, on: 1.0, off: 1.4 }],
+                pendulums: [P(150, 330, .7, 2.4, 0), P(270, 345, .55, 2.2, 2, true),
+                P(400, 330, .6, 2.7, 1), P(670, 330, .6, 2.9, 2.5)],
+                cells: [C(170, 380, 20), C(270, 60, 20), C(400, 380, 20, true),
+                C(400, 60, 20, true), C(660, 380, 20)]
+            }
+        ];
+
+        let state = "start", phase = 0, lives = 3, volts = 0, t = 0;
+        let player, cells, message = "";
+
+        function loadPhase() {
+            player = { x: 30, y: FLOOR - 28, w: 22, h: 28, vy: 0, g: 1, ground: true };
+            cells = phases[phase].cells.map(c => ({ ...c, taken: false }));
+            volts = 0;
+            t = 0;
+        }
+
+        function startLevel() { phase = 0; lives = 3; loadPhase(); state = "play"; }
+
+        const keys = {};
+        const map = {
+            ArrowLeft: "left", a: "left", ArrowRight: "right", d: "right",
+            ArrowUp: "jump", w: "jump", " ": "jump", g: "flip", Enter: "start"
+        };
+
+        function press(k) {
+            if (state !== "play") {
+                if (k === "start" || k === "jump") startLevel();
+                return;
+            }
+            if (k === "jump" && player.ground) {
+                player.vy = -520 * player.g; player.ground = false;
+            }
+            if (k === "flip" && player.ground && phases[phase].flip) {
+                player.g *= -1; player.ground = false;
+            }
+        }
+
+        addEventListener("keydown", e => {
+            const k = map[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+            if (!k) return;
+            e.preventDefault();
+            if (!e.repeat) press(k);
+            keys[k] = true;
+        });
+        addEventListener("keyup", e => {
+            keys[map[e.key.length === 1 ? e.key.toLowerCase() : e.key]] = false;
+        });
+        document.querySelectorAll("button").forEach(b => {
+            const k = b.dataset.key;
+            b.onpointerdown = () => { keys[k] = true; press(k); };
+            b.onpointerup = b.onpointerleave = b.onpointercancel = () => keys[k] = false;
+        });
+
+        const overlap = (a, [x, y, w, h]) =>
+            a.x < x + w && a.x + a.w > x && a.y < y + h && a.y + a.h > y;
+
+        function bob(p) {
+            const a = p.amp * Math.sin(p.speed * t + p.offset);
+            return {
+                x: p.x + Math.sin(a) * p.len,
+                y: p.y + Math.cos(a) * p.len * (p.inv ? -1 : 1), r: 17
+            };
+        }
+
+        const zapOn = z => t % (z.on + z.off) > z.off;
+        const lit = c => !c.pulse || (t + c.x / 200) % 2.8 < 1.6;
+
+        function die(why) {
+            lives--;
+            message = why;
+            if (lives <= 0) state = "lost";
+            else loadPhase();
+        }
+
+        function update(dt) {
+            if (state !== "play") return;
+            t += dt;
+            const ph = phases[phase], p = player;
+
+            // Horizontal movement
+            const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+            p.x = Math.max(0, Math.min(800 - p.w, p.x + dir * 220 * dt));
+            for (const w of ph.walls)
+                if (overlap(p, w)) p.x = dir > 0 ? w[0] - p.w : w[0] + w[2];
+
+            // Vertical movement
+            p.vy += 1400 * p.g * dt;
+            p.y += p.vy * dt;
+            p.ground = false;
+            for (const w of ph.walls) {
+                if (!overlap(p, w)) continue;
+                const down = p.vy > 0;
+                p.y = down ? w[1] - p.h : w[1] + w[3];
+                if (down === (p.g === 1)) p.ground = true;
+                p.vy = 0;
+            }
+            if (p.y + p.h >= FLOOR) { p.y = FLOOR - p.h; p.vy = 0; if (p.g === 1) p.ground = true; }
+            if (p.y <= CEIL) { p.y = CEIL; p.vy = 0; if (p.g === -1) p.ground = true; }
+
+            // Hazards
+            for (const pen of ph.pendulums) {
+                const b = bob(pen);
+                const nx = Math.max(p.x, Math.min(b.x, p.x + p.w));
+                const ny = Math.max(p.y, Math.min(b.y, p.y + p.h));
+                if (Math.hypot(b.x - nx, b.y - ny) < b.r) return die("Hit by a pendulum");
+            }
+            for (const z of ph.zaps)
+                if (zapOn(z) && overlap(p, [z.x, FLOOR - 6, z.w, 6])) return die("Shocked by the floor");
+
+            // Voltage cells
+            for (const c of cells) {
+                if (!c.taken && lit(c) && overlap(p, [c.x - 10, c.y - 12, 20, 24])) {
+                    c.taken = true;
+                    volts += c.v;
+                }
+            }
+
+            // Exit
+            if (volts >= ph.target && overlap(p, [750, FLOOR - 46, 30, 46])) {
+                message = "";
+                if (phase === phases.length - 1) {
+                    state = "won";
+                    window.onLevel4Complete?.();   // hook: connect Level 5 here
+                } else {
+                    phase++;
+                    loadPhase();
+                }
+            }
+        }
+
+        function text(str, x, y, size = 18, color = "#e8ecf8", align = "left") {
+            ctx.fillStyle = color;
+            ctx.font = `bold ${size}px Trebuchet MS, sans-serif`;
+            ctx.textAlign = align;
+            ctx.fillText(str, x, y);
+        }
+
+        function rect(color, x, y, w, h) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
+
+        function draw() {
+            const ph = phases[phase];
+            rect("#232845", 0, 0, 800, 450);
+            rect("#4a5180", 0, FLOOR, 800, 50);
+            rect("#4a5180", 0, 0, 800, CEIL);
+
+            // Rain
+            ctx.strokeStyle = "#39406b"; ctx.lineWidth = 1;
+            for (let i = 0; i < 60; i++) {
+                const x = (i * 137) % 800, y = CEIL + (i * 71 + t * 300) % 350;
+                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 10); ctx.stroke();
+            }
+
+            if (state === "play") {
+                ph.walls.forEach(w => rect("#8a91bd", ...w));
+                ph.zaps.forEach(z => rect(zapOn(z) ? "#ff6b6b" : "#6b4a66", z.x, FLOOR - 6, z.w, 8));
+
+                cells.filter(c => !c.taken).forEach(c => {
+                    ctx.globalAlpha = lit(c) ? 1 : 0.25;
+                    rect("#7fd4ff", c.x - 10, c.y - 12, 20, 24);
+                    text(c.v, c.x, c.y + 5, 13, "#232845", "center");
+                    ctx.globalAlpha = 1;
+                });
+
+                ph.pendulums.forEach(pen => {
+                    const b = bob(pen);
+                    ctx.strokeStyle = "#a98a50"; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.moveTo(pen.x, pen.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+                    ctx.fillStyle = "#d9a441";
+                    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+                });
+
+                const open = volts >= ph.target;
+                rect(open ? "#7ee0a1" : "#6b4a66", 750, FLOOR - 46, 30, 46);
+                rect("#ffffff", player.x, player.y, player.w, player.h);
+                rect("#232845", player.x + 12, player.y + (player.g === 1 ? 7 : 17), 6, 5);
+
+                text(`Phase ${phase + 1}/4: ${ph.name}`, 12, 26);
+                text(`${volts} / ${ph.target} V`, 400, 26, 18, "#7fd4ff", "center");
+                text(`Lives: ${lives}`, 788, 26, 18, "#e8ecf8", "right");
+                if (message && t < 1.5) text(message, 400, 110, 20, "#ff6b6b", "center");
+            } else {
+                const title = state === "won" ? "Storm cleared!" :
+                    state === "lost" ? "Out of lives" : "Pendulum Storm";
+                text(title, 400, 200, 36, "#d9a441", "center");
+                text("Collect the target voltage, then reach the door.", 400, 245, 18, "#e8ecf8", "center");
+                text("Press Enter or Jump to play", 400, 285, 18, "#7fd4ff", "center");
+            }
+        }
+
+        // Fixed time step, so the speed is the same on every screen
+        let last = performance.now(), acc = 0;
+        function loop(now) {
+            acc += Math.min((now - last) / 1000, 0.1);
+            last = now;
+            while (acc >= 1 / 120) { update(1 / 120); acc -= 1 / 120; }
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        loadPhase();
+        requestAnimationFrame(loop);
+    </script>
+</body>
+
+</html>
