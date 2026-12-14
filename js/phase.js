@@ -67,6 +67,7 @@ const Level1Phases = (() => {
             ? `Level 1 complete!\n+${p.reward} points\nTotal score: ${score}`
             : `Phase ${index + 1} complete!\n+${p.reward} points\nScore: ${score}`;
         button.textContent = final ? 'Play again' : 'Next phase';
+        if (final) document.dispatchEvent(new CustomEvent('level1complete'));
         panel.style.display = 'none';
         modal.style.display = 'block';
         button.focus();
@@ -95,7 +96,7 @@ const Level1Phases = (() => {
 
         info.textContent =
             `Phase ${index + 1} of ${PHASES.length}   Score: ${score}\n` +
-            `Target: ${p.target.toFixed(2)} V (±${p.tolerance.toFixed(2)})\n` +
+            `Target: ${p.target.toFixed(2)} V (\u00b1${p.tolerance.toFixed(2)})\n` +
             `Now: ${voltage.toFixed(2)} V ${inRange ? 'Hold it!' : ''}`;
         bar.style.width = Math.min(held / p.hold, 1) * 100 + '%';
 
