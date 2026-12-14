@@ -24,6 +24,7 @@ An interactive HTML5 Canvas horological-oscilloscope rhythm & calibration game b
 - `css/style.css` — Responsive vintage console styling
 - `js/audio.js` — Web Audio API procedural sound engine
 - `js/entities.js` — Difficulty presets, `PulseNode`, `CuckooEvent`, `Particle`, and `FloatingText`
+- `js/background.js` — Procedural antique clockmaker attic background (wood planks, rafters, gears, pendulums, cuckoo clocks)
 - `js/renderer.js` — Responsive HiDPI HTML5 Canvas 2D instrument renderer
 - `js/game.js` — Core `requestAnimationFrame` loop, input handling, scoring, and state management
 

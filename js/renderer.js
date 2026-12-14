@@ -11,6 +11,7 @@ class GameRenderer {
     this.height = 0;
     this.dpr = 1;
     this.layout = null;
+    this.background = typeof AtticBackground === "function" ? new AtticBackground() : null;
   }
 
   resize() {
@@ -27,13 +28,25 @@ class GameRenderer {
   }
 
   computeLayout(w, h) {
-    const pad = Math.max(10, Math.min(22, Math.min(w, h) * 0.025));
-    const chassis = {
-      x: pad,
-      y: pad,
-      w: w - pad * 2,
-      h: h - pad * 2
-    };
+    let chassis;
+    if (w >= 960 && h >= 580) {
+      const cw = Math.min(w * 0.78, 1040);
+      const ch = Math.min(h * 0.80, 660);
+      chassis = {
+        x: Math.round((w - cw) * 0.5),
+        y: Math.round((h - ch) * 0.68),
+        w: Math.round(cw),
+        h: Math.round(ch)
+      };
+    } else {
+      const pad = Math.max(10, Math.min(26, Math.min(w, h) * 0.032));
+      chassis = {
+        x: pad,
+        y: pad,
+        w: w - pad * 2,
+        h: h - pad * 2
+      };
+    }
 
     const innerPad = Math.max(14, Math.min(24, chassis.w * 0.022));
     const inner = {
@@ -177,6 +190,11 @@ class GameRenderer {
     ctx.save();
     ctx.clearRect(0, 0, this.width, this.height);
 
+    // Antique clockmaker attic backdrop (woodwork, gears, pendulums, cuckoo clocks)
+    if (this.background) {
+      this.background.render(ctx, this.width, this.height, this.dpr, state, L);
+    }
+
     // Subtle shake on overload / cuckoo snap
     if (state.shake > 0.2) {
       const sx = (Math.random() - 0.5) * state.shake;
@@ -239,13 +257,32 @@ class GameRenderer {
     // Outer walnut cabinet
     this.roundRectPath(ctx, x, y, w, h, 14);
     const wood = ctx.createLinearGradient(x, y, x, y + h);
-    wood.addColorStop(0, "#4c3121");
-    wood.addColorStop(0.5, "#332015");
-    wood.addColorStop(1, "#22140d");
+    wood.addColorStop(0, "#543624");
+    wood.addColorStop(0.5, "#362216");
+    wood.addColorStop(1, "#21130c");
     ctx.fillStyle = wood;
     ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#6c4830";
+
+    // Fine walnut wood-grain lines along outer frame
+    ctx.save();
+    this.roundRectPath(ctx, x, y, w, h, 14);
+    ctx.clip();
+    ctx.strokeStyle = "rgba(18, 9, 4, 0.34)";
+    ctx.lineWidth = 1.2;
+    for (let gy = y + 4; gy < y + h; gy += 7) {
+      ctx.beginPath();
+      for (let gx = x; gx <= x + w; gx += 28) {
+        const wave = Math.sin(gx * 0.02 + gy * 0.13) * 1.8;
+        if (gx === x) ctx.moveTo(gx, gy + wave);
+        else ctx.lineTo(gx, gy + wave);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    this.roundRectPath(ctx, x, y, w, h, 14);
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = "#7a5337";
     ctx.stroke();
 
     // Inner dark brushed-steel & brass faceplate
