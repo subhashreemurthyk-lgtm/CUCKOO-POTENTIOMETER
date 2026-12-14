@@ -1,0 +1,1122 @@
+/**
+ * HTML5 Canvas renderer for the G1068 Cuckoo Potentiometer instrument.
+ * Draws the walnut & brass chassis, clockwork gears, pendulum, pop-out cuckoo bird,
+ * CRT phosphor oscilloscope, rotary potentiometer knob, and vacuum tube heat gauge.
+ */
+class GameRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.width = 0;
+    this.height = 0;
+    this.dpr = 1;
+    this.layout = null;
+  }
+
+  resize() {
+    const rect = this.canvas.getBoundingClientRect();
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.width = Math.max(320, Math.floor(rect.width));
+    this.height = Math.max(320, Math.floor(rect.height));
+
+    this.canvas.width = Math.floor(this.width * this.dpr);
+    this.canvas.height = Math.floor(this.height * this.dpr);
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.layout = this.computeLayout(this.width, this.height);
+    return this.layout;
+  }
+
+  computeLayout(w, h) {
+    const pad = Math.max(10, Math.min(22, Math.min(w, h) * 0.025));
+    const chassis = {
+      x: pad,
+      y: pad,
+      w: w - pad * 2,
+      h: h - pad * 2
+    };
+
+    const innerPad = Math.max(14, Math.min(24, chassis.w * 0.022));
+    const inner = {
+      x: chassis.x + innerPad,
+      y: chassis.y + innerPad,
+      w: chassis.w - innerPad * 2,
+      h: chassis.h - innerPad * 2
+    };
+
+    const headerH = Math.max(46, Math.min(58, inner.h * 0.1));
+    const contentTop = inner.y + headerH + 10;
+    const contentH = inner.h - headerH - 10;
+    const isCompact = w < 760;
+
+    if (isCompact) {
+      const scopeH = Math.max(130, contentH * 0.34);
+      const clockAreaH = contentH * 0.30;
+      const dialAreaH = contentH - scopeH - clockAreaH - 16;
+
+      const scope = {
+        x: inner.x,
+        y: contentTop,
+        w: inner.w,
+        h: scopeH,
+        gateX: inner.x + Math.max(54, inner.w * 0.16)
+      };
+
+      const clockR = Math.max(40, Math.min(clockAreaH * 0.42, inner.w * 0.18));
+      const clock = {
+        cx: inner.x + clockR + 22,
+        cy: contentTop + scopeH + 8 + clockAreaH * 0.52,
+        r: clockR,
+        area: {
+          x: inner.x,
+          y: contentTop + scopeH + 8,
+          w: inner.w,
+          h: clockAreaH
+        }
+      };
+      clock.cuckooBox = {
+        x: clock.cx + clockR + 18,
+        y: clock.area.y + 8,
+        w: Math.min(130, inner.w - (clock.cx - inner.x) - clockR - 26),
+        h: Math.max(66, clockAreaH * 0.52)
+      };
+      clock.chimeBtn = {
+        x: clock.cuckooBox.x,
+        y: clock.cuckooBox.y + clock.cuckooBox.h + 8,
+        w: clock.cuckooBox.w,
+        h: Math.max(30, clockAreaH - clock.cuckooBox.h - 22)
+      };
+
+      const dialY = contentTop + scopeH + clockAreaH + 16;
+      const dialR = Math.max(40, Math.min((dialAreaH - 76) * 0.5, inner.w * 0.24));
+      const dial = {
+        cx: inner.x + inner.w * 0.42,
+        cy: dialY + dialAreaH * 0.48,
+        r: dialR
+      };
+      const tube = {
+        x: Math.min(inner.x + inner.w - 58, dial.cx + dialR + 28),
+        y: dialY + 12,
+        w: 44,
+        h: Math.max(72, dialAreaH - 38)
+      };
+
+      return { chassis, inner, headerH, scope, clock, dial, tube, isCompact };
+    }
+
+    // Desktop / Landscape Console Layout
+    const leftW = Math.max(230, Math.min(340, inner.w * 0.31));
+    const gap = 18;
+    const rightX = inner.x + leftW + gap;
+    const rightW = inner.w - leftW - gap;
+
+    const scopeH = Math.max(170, Math.min(contentH * 0.47, 320));
+    const scope = {
+      x: rightX,
+      y: contentTop,
+      w: rightW,
+      h: scopeH,
+      gateX: rightX + Math.max(68, rightW * 0.16)
+    };
+
+    const bottomY = contentTop + scopeH + 14;
+    const bottomH = contentH - scopeH - 14;
+
+    const dialR = Math.max(48, Math.min((bottomH - 84) * 0.5, rightW * 0.26, 126));
+    const tubeW = 54;
+    const dial = {
+      cx: rightX + Math.max(dialR + 48, (rightW - tubeW - 32) * 0.48),
+      cy: bottomY + (bottomH - 8) * 0.5,
+      r: dialR
+    };
+
+    const tube = {
+      x: Math.min(rightX + rightW - tubeW - 14, dial.cx + dialR + 48),
+      y: bottomY + 14,
+      w: tubeW,
+      h: Math.max(100, bottomH - 44)
+    };
+
+    const clockArea = {
+      x: inner.x,
+      y: contentTop,
+      w: leftW,
+      h: contentH
+    };
+
+    const cuckooH = Math.max(88, Math.min(116, contentH * 0.22));
+    const cuckooBox = {
+      x: clockArea.x + clockArea.w * 0.16,
+      y: clockArea.y + 12,
+      w: clockArea.w * 0.68,
+      h: cuckooH
+    };
+
+    const clockR = Math.max(58, Math.min(leftW * 0.36, (contentH - cuckooH) * 0.27, 108));
+    const clock = {
+      cx: clockArea.x + leftW * 0.5,
+      cy: cuckooBox.y + cuckooBox.h + clockR + 24,
+      r: clockR,
+      area: clockArea,
+      cuckooBox,
+      chimeBtn: {
+        x: clockArea.x + leftW * 0.14,
+        y: clockArea.y + contentH - 56,
+        w: clockArea.w * 0.72,
+        h: 44
+      }
+    };
+
+    return { chassis, inner, headerH, scope, clock, dial, tube, isCompact };
+  }
+
+  render(state) {
+    const ctx = this.ctx;
+    const L = this.layout;
+    if (!L) return;
+
+    ctx.save();
+    ctx.clearRect(0, 0, this.width, this.height);
+
+    // Subtle shake on overload / cuckoo snap
+    if (state.shake > 0.2) {
+      const sx = (Math.random() - 0.5) * state.shake;
+      const sy = (Math.random() - 0.5) * state.shake;
+      ctx.translate(sx, sy);
+    }
+
+    this.drawChassis(ctx, L, state);
+    this.drawHeaderHUD(ctx, L, state);
+    this.drawClockModule(ctx, L, state);
+    this.drawOscilloscope(ctx, L, state);
+    this.drawPotentiometer(ctx, L, state);
+    this.drawVacuumTube(ctx, L, state);
+    this.drawParticlesAndText(ctx, state);
+
+    ctx.restore();
+  }
+
+  roundRectPath(ctx, x, y, w, h, r) {
+    const radius = Math.min(r, w * 0.5, h * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + w - radius, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+    ctx.lineTo(x + w, y + h - radius);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+    ctx.lineTo(x + radius, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+  }
+
+  drawScrew(ctx, x, y, r = 5.5) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r);
+    g.addColorStop(0, "#f2d68d");
+    g.addColorStop(0.7, "#a67d34");
+    g.addColorStop(1, "#4e3916");
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = "#2b1f0b";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.55, y - r * 0.35);
+    ctx.lineTo(x + r * 0.55, y + r * 0.35);
+    ctx.strokeStyle = "#2b1f0b";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawChassis(ctx, L) {
+    const { x, y, w, h } = L.chassis;
+
+    // Outer walnut cabinet
+    this.roundRectPath(ctx, x, y, w, h, 14);
+    const wood = ctx.createLinearGradient(x, y, x, y + h);
+    wood.addColorStop(0, "#4c3121");
+    wood.addColorStop(0.5, "#332015");
+    wood.addColorStop(1, "#22140d");
+    ctx.fillStyle = wood;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#6c4830";
+    ctx.stroke();
+
+    // Inner dark brushed-steel & brass faceplate
+    const { x: ix, y: iy, w: iw, h: ih } = L.inner;
+    this.roundRectPath(ctx, ix, iy, iw, ih, 9);
+    const plate = ctx.createLinearGradient(ix, iy, ix + iw, iy + ih);
+    plate.addColorStop(0, "#231e19");
+    plate.addColorStop(0.5, "#191511");
+    plate.addColorStop(1, "#120f0c");
+    ctx.fillStyle = plate;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#8a6729";
+    ctx.stroke();
+
+    // Subtle brushed horizontal texture lines
+    ctx.save();
+    this.roundRectPath(ctx, ix, iy, iw, ih, 9);
+    ctx.clip();
+    ctx.strokeStyle = "rgba(255, 224, 165, 0.02)";
+    ctx.lineWidth = 1;
+    for (let ly = iy; ly < iy + ih; ly += 6) {
+      ctx.beginPath();
+      ctx.moveTo(ix, ly);
+      ctx.lineTo(ix + iw, ly);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Corner brass screws
+    const sOff = 12;
+    this.drawScrew(ctx, ix + sOff, iy + sOff);
+    this.drawScrew(ctx, ix + iw - sOff, iy + sOff);
+    this.drawScrew(ctx, ix + sOff, iy + ih - sOff);
+    this.drawScrew(ctx, ix + iw - sOff, iy + ih - sOff);
+  }
+
+  drawHeaderHUD(ctx, L, state) {
+    const { x, y, w } = L.inner;
+    const h = L.headerH;
+
+    this.roundRectPath(ctx, x + 24, y + 6, w - 48, h - 8, 6);
+    ctx.fillStyle = "rgba(10, 8, 6, 0.65)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(212, 166, 74, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    const cols = state.sandbox
+      ? [
+          { label: "MODE", val: "FREE-TUNE", color: "#46f0c8" },
+          { label: "RESISTANCE", val: `${(state.dial * 10).toFixed(2)} kΩ`, color: "#ffae34" },
+          { label: "FREQUENCY", val: `${Math.round(state.currentFreq)} Hz`, color: "#f4ebd9" },
+          { label: "CHIMES", val: `${state.cuckoosCaught}`, color: "#f2cf7e" }
+        ]
+      : [
+          { label: "SCORE", val: `${Math.floor(state.score).toLocaleString()}`, color: "#f2cf7e" },
+          { label: "COMBO", val: `x${state.comboMultiplier} (${state.combo})`, color: state.combo >= 8 ? "#46f0c8" : "#ffae34" },
+          { label: "TEMPO", val: `${Math.round(state.bpm)} BPM`, color: "#f4ebd9" },
+          { label: "CLOCK HOUR", val: `${state.hoursWound % 12 === 0 && state.hoursWound > 0 ? 12 : state.hoursWound % 12 || 12}:00`, color: "#46f0c8" }
+        ];
+
+    const stripW = w - 64;
+    const colW = stripW / cols.length;
+    ctx.textBaseline = "middle";
+
+    cols.forEach((c, idx) => {
+      const cx = x + 32 + colW * idx + colW * 0.5;
+      ctx.textAlign = "center";
+      ctx.font = '700 10px "Consolas", "Courier New", monospace';
+      ctx.fillStyle = "#9c8d75";
+      ctx.fillText(c.label, cx, y + 17);
+
+      ctx.font = '700 16px "Consolas", "Courier New", monospace';
+      ctx.fillStyle = c.color;
+      ctx.fillText(c.val, cx, y + 36);
+    });
+  }
+
+  drawClockModule(ctx, L, state) {
+    const { area, cx, cy, r, cuckooBox, chimeBtn } = L.clock;
+
+    // Recessed oak & brass clock housing
+    this.roundRectPath(ctx, area.x, area.y, area.w, area.h, 8);
+    ctx.fillStyle = "#17110c";
+    ctx.fill();
+    ctx.strokeStyle = "#5c4322";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Decorative exposed gears behind clockface
+    if (!L.isCompact) {
+      this.drawGear(ctx, cx - r * 0.72, cy + r * 0.76, r * 0.42, 12, state.gearAngle * 0.85, "#6b5022");
+      this.drawGear(ctx, cx + r * 0.72, cy + r * 0.72, r * 0.34, 10, -state.gearAngle * 1.1, "#85642c");
+
+      // Swinging brass pendulum below clock
+      const pivotY = cy + r * 0.45;
+      const availPend = chimeBtn.y - (cy + r + 24);
+      const pendLen = Math.min(95, (cy + r - pivotY) + Math.max(18, availPend));
+      if (availPend >= 18) {
+        const swing = Math.sin(state.beatPhase * Math.PI) * 0.34;
+        const bobX = cx + Math.sin(swing) * pendLen;
+        const bobY = pivotY + Math.cos(swing) * pendLen;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, pivotY);
+        ctx.lineTo(bobX, bobY);
+        ctx.strokeStyle = "#b58b3d";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(bobX, bobY, 13, 0, Math.PI * 2);
+        const bobG = ctx.createRadialGradient(bobX - 4, bobY - 4, 2, bobX, bobY, 13);
+        bobG.addColorStop(0, "#ffe49e");
+        bobG.addColorStop(0.7, "#c9963b");
+        bobG.addColorStop(1, "#664918");
+        ctx.fillStyle = bobG;
+        ctx.fill();
+        ctx.strokeStyle = "#2b1d08";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+    }
+
+    // Cuckoo House Doorway
+    this.drawCuckooHouse(ctx, cuckooBox, state);
+
+    // Brass Clock Dial
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 5, 0, Math.PI * 2);
+    const bezel = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    bezel.addColorStop(0, "#f2cf7e");
+    bezel.addColorStop(0.5, "#b3832e");
+    bezel.addColorStop(1, "#694a17");
+    ctx.fillStyle = bezel;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 2, 0, Math.PI * 2);
+    ctx.fillStyle = "#efe2c8";
+    ctx.fill();
+    ctx.strokeStyle = "#3a2912";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Winding progress ring inside clockface (0..12 pulses per hour)
+    const windFrac = state.pulsesInHour / 12;
+    if (windFrac > 0) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 7, -Math.PI / 2, -Math.PI / 2 + windFrac * Math.PI * 2);
+      ctx.strokeStyle = "rgba(70, 200, 165, 0.55)";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+
+    // Hour tick marks & numerals
+    const numerals = ["12", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"];
+    ctx.fillStyle = "#291b0e";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `700 ${Math.max(10, Math.round(r * 0.16))}px "Georgia", serif`;
+
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2 - Math.PI / 2;
+      const tx1 = cx + Math.cos(ang) * (r - 5);
+      const ty1 = cy + Math.sin(ang) * (r - 5);
+      const tx2 = cx + Math.cos(ang) * (r - 11);
+      const ty2 = cy + Math.sin(ang) * (r - 11);
+      ctx.beginPath();
+      ctx.moveTo(tx1, ty1);
+      ctx.lineTo(tx2, ty2);
+      ctx.strokeStyle = "#3b2814";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const nx = cx + Math.cos(ang) * (r - 22);
+      const ny = cy + Math.sin(ang) * (r - 22);
+      ctx.fillText(numerals[i], nx, ny);
+    }
+
+    // Clock hands (advance with pulses & hours)
+    const totalHours = state.hoursWound + windFrac;
+    const hourAng = ((totalHours % 12) / 12) * Math.PI * 2 - Math.PI / 2;
+    const minAng = windFrac * Math.PI * 2 - Math.PI / 2;
+
+    // Hour hand
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(hourAng) * (r * 0.48), cy + Math.sin(hourAng) * (r * 0.48));
+    ctx.strokeStyle = "#1d140c";
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    // Minute hand
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(minAng) * (r * 0.72), cy + Math.sin(minAng) * (r * 0.72));
+    ctx.strokeStyle = "#8a291b";
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    // Center cap
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#c9963b";
+    ctx.fill();
+    ctx.restore();
+
+    // Interactive CHIME Lever / Button
+    this.drawChimeButton(ctx, chimeBtn, state);
+  }
+
+  drawGear(ctx, cx, cy, r, teeth, angle, color) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    const outerR = r + 5;
+    const innerR = r - 2;
+    const steps = teeth * 2;
+    for (let i = 0; i < steps; i++) {
+      const a0 = (i / steps) * Math.PI * 2;
+      const a1 = ((i + 0.5) / steps) * Math.PI * 2;
+      const rad = i % 2 === 0 ? outerR : innerR;
+      if (i === 0) ctx.moveTo(Math.cos(a0) * rad, Math.sin(a0) * rad);
+      else ctx.lineTo(Math.cos(a0) * rad, Math.sin(a0) * rad);
+      ctx.lineTo(Math.cos(a1) * rad, Math.sin(a1) * rad);
+    }
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = "#2b1e0c";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.36, 0, Math.PI * 2);
+    ctx.fillStyle = "#17110c";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawCuckooHouse(ctx, box, state) {
+    const { x, y, w, h } = box;
+    const ev = state.cuckoo;
+    const open = ev ? ev.doorOpen : 0;
+
+    // Gables & frame
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x - 6, y + 16);
+    ctx.lineTo(x + w * 0.5, y - 10);
+    ctx.lineTo(x + w + 6, y + 16);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.closePath();
+    ctx.fillStyle = "#3a2315";
+    ctx.fill();
+    ctx.strokeStyle = "#8a6729";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Dark interior recess
+    const doorPad = 10;
+    const dx = x + doorPad;
+    const dy = y + 16;
+    const dw = w - doorPad * 2;
+    const dh = h - 22;
+
+    ctx.fillStyle = "#080605";
+    ctx.fillRect(dx, dy, dw, dh);
+    ctx.strokeStyle = "#5b3b23";
+    ctx.strokeRect(dx, dy, dw, dh);
+
+    // Mechanical Cuckoo Bird popping out!
+    const extend = ev ? ev.birdExtend : 0;
+    if (extend > 0.02) {
+      const birdX = dx + dw * 0.5;
+      const birdY = dy + dh * 0.62 - extend * 6;
+      const scale = 0.65 + extend * 0.45;
+
+      // Accordion brass spring arm
+      ctx.strokeStyle = "#c9963b";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(dx + dw * 0.5, dy + dh * 0.85);
+      ctx.lineTo(birdX, birdY + 8);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(birdX, birdY);
+      ctx.scale(scale, scale);
+
+      // Wing flap
+      const flap = Math.sin(state.time * 22) * 0.35;
+      ctx.save();
+      ctx.rotate(flap);
+      ctx.beginPath();
+      ctx.ellipse(-8, -2, 12, 6, -0.3, 0, Math.PI * 2);
+      ctx.fillStyle = "#c9963b";
+      ctx.fill();
+      ctx.restore();
+
+      // Body
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 13, 10, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#46f0c8";
+      ctx.fill();
+      ctx.strokeStyle = "#10352d";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Head
+      ctx.beginPath();
+      ctx.arc(10, -7, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "#f2cf7e";
+      ctx.fill();
+
+      // Beak (opens when chirping)
+      const beakOpen = Math.abs(Math.sin(state.time * 12)) * 4;
+      ctx.fillStyle = "#ff7b2e";
+      ctx.beginPath();
+      ctx.moveTo(16, -9);
+      ctx.lineTo(25, -7 - beakOpen * 0.4);
+      ctx.lineTo(16, -6);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(16, -6);
+      ctx.lineTo(24, -4 + beakOpen * 0.5);
+      ctx.lineTo(16, -3);
+      ctx.closePath();
+      ctx.fill();
+
+      // Eye
+      ctx.beginPath();
+      ctx.arc(12, -8, 1.8, 0, Math.PI * 2);
+      ctx.fillStyle = "#140e09";
+      ctx.fill();
+      ctx.restore();
+
+      // Target kΩ callout badge & countdown bar
+      if (ev && !ev.resolved) {
+        const pct = Math.max(0, ev.remaining / ev.maxTime);
+        ctx.fillStyle = "rgba(18, 14, 10, 0.9)";
+        this.roundRectPath(ctx, dx - 2, dy - 16, dw + 4, 16, 4);
+        ctx.fill();
+        ctx.strokeStyle = "#ffae34";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.font = '700 11px "Consolas", monospace';
+        ctx.fillStyle = "#ffe28a";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`CUCKOO ${(ev.target * 10).toFixed(1)}kΩ`, dx + dw * 0.5, dy - 8);
+
+        // Timer bar
+        ctx.fillStyle = pct > 0.35 ? "#ffae34" : "#ff4e3a";
+        ctx.fillRect(dx + 4, dy + dh - 5, (dw - 8) * pct, 3);
+      }
+    }
+
+    // Hinged Wooden Doors
+    const halfW = dw * 0.5;
+    const leafW = Math.max(4, halfW * (1 - open * 0.88));
+    // Left door
+    ctx.fillStyle = "#5a3822";
+    ctx.fillRect(dx, dy, leafW, dh);
+    ctx.strokeStyle = "#b3832e";
+    ctx.strokeRect(dx, dy, leafW, dh);
+    // Right door
+    ctx.fillRect(dx + dw - leafW, dy, leafW, dh);
+    ctx.strokeRect(dx + dw - leafW, dy, leafW, dh);
+
+    if (open < 0.2) {
+      ctx.font = '700 9px "Consolas", monospace';
+      ctx.fillStyle = "#d4a64a";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("G1068", dx + dw * 0.5, dy + dh * 0.5);
+    }
+
+    ctx.restore();
+  }
+
+  drawChimeButton(ctx, btn, state) {
+    const active = Boolean(state.cuckoo && !state.cuckoo.resolved);
+    const pulse = active ? 0.5 + 0.5 * Math.sin(state.time * 12) : 0;
+
+    this.roundRectPath(ctx, btn.x, btn.y, btn.w, btn.h, 7);
+    const bg = ctx.createLinearGradient(btn.x, btn.y, btn.x, btn.y + btn.h);
+    if (active) {
+      bg.addColorStop(0, `rgba(255, ${Math.round(195 + pulse * 45)}, 88, 1)`);
+      bg.addColorStop(1, "#b87414");
+    } else {
+      bg.addColorStop(0, "#3b2c1d");
+      bg.addColorStop(1, "#241a11");
+    }
+    ctx.fillStyle = bg;
+    ctx.fill();
+
+    ctx.strokeStyle = active ? "#fff1b8" : "#6b5029";
+    ctx.lineWidth = active ? 2 : 1.2;
+    ctx.stroke();
+
+    ctx.font = '700 13px "Consolas", "Courier New", monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = active ? "#191005" : "#d4a64a";
+    const label = active ? "★ STRIKE CHIME [SPACE] ★" : "CUCKOO CHIME [SPACE]";
+    ctx.fillText(label, btn.x + btn.w * 0.5, btn.y + btn.h * 0.5);
+  }
+
+  drawOscilloscope(ctx, L, state) {
+    const { x, y, w, h, gateX } = L.scope;
+
+    // Bezel
+    this.roundRectPath(ctx, x - 4, y - 4, w + 8, h + 8, 10);
+    ctx.fillStyle = "#2b241c";
+    ctx.fill();
+    ctx.strokeStyle = "#7a5b26";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Phosphor CRT Glass
+    ctx.save();
+    this.roundRectPath(ctx, x, y, w, h, 7);
+    ctx.clip();
+
+    const crt = ctx.createRadialGradient(x + w * 0.5, y + h * 0.5, 20, x + w * 0.5, y + h * 0.5, w * 0.7);
+    crt.addColorStop(0, "#0b241e");
+    crt.addColorStop(1, "#04110e");
+    ctx.fillStyle = crt;
+    ctx.fillRect(x, y, w, h);
+
+    const padY = 18;
+    const plotTop = y + padY;
+    const plotH = h - padY * 2;
+    const valueToY = (val) => plotTop + (1 - val) * plotH;
+
+    // Grid Graticule
+    ctx.strokeStyle = "rgba(70, 240, 200, 0.1)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const gy = plotTop + (i / 4) * plotH;
+      ctx.beginPath();
+      ctx.moveTo(x, gy);
+      ctx.lineTo(x + w, gy);
+      ctx.stroke();
+    }
+    const cols = 10;
+    for (let i = 1; i < cols; i++) {
+      const gx = x + (i / cols) * w;
+      ctx.beginPath();
+      ctx.moveTo(gx, y);
+      ctx.lineTo(gx, y + h);
+      ctx.stroke();
+    }
+
+    // Scale labels on left edge
+    ctx.font = '600 10px "Consolas", monospace';
+    ctx.fillStyle = "rgba(155, 245, 222, 0.5)";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("10kΩ", x + 8, plotTop);
+    ctx.fillText("5kΩ", x + 8, plotTop + plotH * 0.5);
+    ctx.fillText("0kΩ", x + 8, plotTop + plotH);
+
+    // Escapement Gate Vertical Line
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(gateX, y + 6);
+    ctx.lineTo(gateX, y + h - 6);
+    ctx.strokeStyle = "rgba(255, 174, 52, 0.65)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.font = '700 10px "Consolas", monospace';
+    ctx.fillStyle = "rgba(255, 198, 102, 0.8)";
+    ctx.textAlign = "center";
+    ctx.fillText("GATE", gateX, y + 10);
+
+    // Incoming Pulses & Sustained Harmonic Waves
+    const travelSpan = x + w - gateX - 18;
+    const progressToX = (prog) => gateX + (1 - prog) * travelSpan;
+
+    for (const p of state.pulses) {
+      if (p.resolved && p.type === "single") continue;
+
+      if (p.type === "single") {
+        const px = progressToX(p.headProgress);
+        const py = valueToY(p.target);
+        if (px < x - 20 || px > x + w + 20) continue;
+
+        // Horizontal approach trail
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(Math.min(x + w, px + 34), py);
+        ctx.strokeStyle = p.failed ? "rgba(255, 78, 58, 0.45)" : "rgba(70, 240, 200, 0.35)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Tolerance band near gate
+        const tolH = state.tol * plotH;
+        ctx.fillStyle = p.failed ? "rgba(255, 78, 58, 0.12)" : "rgba(70, 240, 200, 0.14)";
+        ctx.fillRect(px - 6, py - tolH, 12, tolH * 2);
+
+        // Glowing diamond node
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = p.failed ? "#ff4e3a" : "#46f0c8";
+        ctx.shadowColor = p.failed ? "#ff4e3a" : "#46f0c8";
+        ctx.shadowBlur = 10;
+        ctx.fillRect(-7, -7, 14, 14);
+        ctx.strokeStyle = "#e6fff8";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-7, -7, 14, 14);
+        ctx.restore();
+      } else {
+        // Wave Ribbon
+        const headP = p.headProgress;
+        const tailP = p.tailProgress;
+        const xHead = progressToX(headP);
+        const xTail = progressToX(tailP);
+        const steps = 28;
+        const tolH = state.tol * plotH * 1.15;
+
+        // Tolerance ribbon
+        ctx.beginPath();
+        for (let i = 0; i <= steps; i++) {
+          const ratio = i / steps;
+          const sx = xHead + (xTail - xHead) * ratio;
+          const sy = valueToY(p.valueAtRatio(ratio));
+          if (i === 0) ctx.moveTo(sx, sy - tolH);
+          else ctx.lineTo(sx, sy - tolH);
+        }
+        for (let i = steps; i >= 0; i--) {
+          const ratio = i / steps;
+          const sx = xHead + (xTail - xHead) * ratio;
+          const sy = valueToY(p.valueAtRatio(ratio));
+          ctx.lineTo(sx, sy + tolH);
+        }
+        ctx.closePath();
+        ctx.fillStyle = p.holding
+          ? "rgba(70, 240, 200, 0.25)"
+          : p.failed
+          ? "rgba(255, 78, 58, 0.15)"
+          : "rgba(70, 240, 200, 0.12)";
+        ctx.fill();
+
+        // Center wave spine
+        ctx.beginPath();
+        for (let i = 0; i <= steps; i++) {
+          const ratio = i / steps;
+          const sx = xHead + (xTail - xHead) * ratio;
+          const sy = valueToY(p.valueAtRatio(ratio));
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.strokeStyle = p.holding ? "#9affea" : p.failed ? "#ff5c47" : "#46f0c8";
+        ctx.lineWidth = p.holding ? 3.5 : 2.5;
+        ctx.stroke();
+
+        // Head cap
+        const headY = valueToY(p.valueAtRatio(0));
+        ctx.beginPath();
+        ctx.arc(xHead, headY, 6, 0, Math.PI * 2);
+        ctx.fillStyle = "#9affea";
+        ctx.fill();
+      }
+    }
+
+    // Active Cuckoo target band on CRT
+    if (state.cuckoo && !state.cuckoo.resolved) {
+      const cy = valueToY(state.cuckoo.target);
+      ctx.fillStyle = "rgba(255, 204, 64, 0.14)";
+      ctx.fillRect(x, cy - 12, w, 24);
+      ctx.beginPath();
+      ctx.moveTo(x, cy);
+      ctx.lineTo(x + w, cy);
+      ctx.strokeStyle = "rgba(255, 214, 92, 0.7)";
+      ctx.setLineDash([8, 6]);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Player Wiper Oscilloscope Trace
+    const playerY = valueToY(state.dial);
+    ctx.beginPath();
+    const freqFactor = 0.03 + state.dial * 0.08;
+    for (let sx = x; sx <= x + w; sx += 4) {
+      const wave = Math.sin(sx * freqFactor - state.time * 14) * (state.sandbox ? 12 : 6);
+      const sy = playerY + wave * Math.exp(-Math.abs(sx - gateX) * 0.008);
+      if (sx === x) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.strokeStyle = "rgba(255, 174, 52, 0.72)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Player Cursor Needle at Escapement Gate
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(gateX, playerY, 8.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffae34";
+    ctx.shadowColor = "#ffae34";
+    ctx.shadowBlur = 12;
+    ctx.fill();
+    ctx.strokeStyle = "#fff4d9";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    // Subtle CRT glass reflection & scanline overlay
+    ctx.fillStyle = "rgba(255, 255, 255, 0.025)";
+    for (let sy = y; sy < y + h; sy += 4) {
+      ctx.fillRect(x, sy, w, 1);
+    }
+
+    ctx.restore();
+  }
+
+  drawPotentiometer(ctx, L, state) {
+    const { cx, cy, r } = L.dial;
+    const sweep = Math.PI * 1.5; // 270 deg total sweep
+    const valToAngle = (val) => -Math.PI * 0.5 + (val - 0.5) * sweep;
+
+    // Outer calibrated brass arc
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 24, valToAngle(0), valToAngle(1));
+    ctx.strokeStyle = "rgba(212, 166, 74, 0.22)";
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    // Active resistance fill arc
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 24, valToAngle(0), valToAngle(state.dial));
+    ctx.strokeStyle = "rgba(255, 174, 52, 0.68)";
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    // Next incoming pulse target marker on the outer ring!
+    const nextPulse = state.pulses.find((p) => !p.resolved && !p.failed);
+    if (nextPulse) {
+      const targetVal = nextPulse.inGate && nextPulse.type === "wave" ? nextPulse.currentGateTarget() : nextPulse.target;
+      const tAng = valToAngle(targetVal);
+      const mx = cx + Math.cos(tAng) * (r + 24);
+      const my = cy + Math.sin(tAng) * (r + 24);
+
+      ctx.beginPath();
+      ctx.arc(mx, my, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "#46f0c8";
+      ctx.shadowColor = "#46f0c8";
+      ctx.shadowBlur = 10;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    // Cuckoo golden target marker on the dial arc
+    if (state.cuckoo && !state.cuckoo.resolved) {
+      const cAng = valToAngle(state.cuckoo.target);
+      const mx = cx + Math.cos(cAng) * (r + 24);
+      const my = cy + Math.sin(cAng) * (r + 24);
+      ctx.beginPath();
+      ctx.arc(mx, my, 8, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffd646";
+      ctx.strokeStyle = "#fff5cc";
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Engraved Scale Ticks 0..10
+    ctx.font = '700 11px "Consolas", monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (let i = 0; i <= 20; i++) {
+      const norm = i / 20;
+      const ang = valToAngle(norm);
+      const isMajor = i % 2 === 0;
+      const r1 = r + 10;
+      const r2 = r + (isMajor ? 18 : 14);
+
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+      ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
+      ctx.strokeStyle = isMajor ? "#f2cf7e" : "#8b7245";
+      ctx.lineWidth = isMajor ? 2 : 1;
+      ctx.stroke();
+
+      if (isMajor) {
+        const lx = cx + Math.cos(ang) * (r + 36);
+        const ly = cy + Math.sin(ang) * (r + 36);
+        ctx.fillStyle = "#d9c7a6";
+        ctx.fillText(`${i / 2}`, lx, ly);
+      }
+    }
+
+    // Potentiometer Metallic Skirt
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
+    const skirt = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    skirt.addColorStop(0, "#d9b465");
+    skirt.addColorStop(0.5, "#6b5224");
+    skirt.addColorStop(1, "#2a1f0e");
+    ctx.fillStyle = skirt;
+    ctx.fill();
+
+    // Knurled Bakelite Knob Body
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 6, 0, Math.PI * 2);
+    const knobG = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, 6, cx, cy, r);
+    knobG.addColorStop(0, "#3a3530");
+    knobG.addColorStop(0.65, "#1d1a17");
+    knobG.addColorStop(1, "#0d0b09");
+    ctx.fillStyle = knobG;
+    ctx.fill();
+    ctx.strokeStyle = "#4d4337";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Rotating Pointer Indicator & Grip Ridges
+    const dialAng = valToAngle(state.dial);
+    const ridgeCount = 16;
+    for (let i = 0; i < ridgeCount; i++) {
+      const ra = dialAng + (i / ridgeCount) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ra) * (r - 12), cy + Math.sin(ra) * (r - 12));
+      ctx.lineTo(cx + Math.cos(ra) * (r - 6), cy + Math.sin(ra) * (r - 6));
+      ctx.strokeStyle = "rgba(255, 224, 170, 0.14)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Brass Pointer Cap & Luminous Needle Line
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.42, 0, Math.PI * 2);
+    ctx.fillStyle = "#26201a";
+    ctx.fill();
+    ctx.strokeStyle = "#8a6729";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(dialAng) * (r * 0.16), cy + Math.sin(dialAng) * (r * 0.16));
+    ctx.lineTo(cx + Math.cos(dialAng) * (r - 10), cy + Math.sin(dialAng) * (r - 10));
+    ctx.strokeStyle = "#ffae34";
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    // Nixie-style Digital Resistance Readout underneath dial
+    const boxW = 104;
+    const boxH = 28;
+    const bx = cx - boxW * 0.5;
+    const by = cy + r + 14;
+    this.roundRectPath(ctx, bx, by, boxW, boxH, 5);
+    ctx.fillStyle = "#120c08";
+    ctx.fill();
+    ctx.strokeStyle = "#7a5b26";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.font = '700 14px "Consolas", monospace';
+    ctx.fillStyle = "#ffae34";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`${(state.dial * 10).toFixed(2)} kΩ`, cx, by + boxH * 0.5);
+
+    ctx.restore();
+  }
+
+  drawVacuumTube(ctx, L, state) {
+    const { x, y, w, h } = L.tube;
+    const heat = Math.max(0, Math.min(1, state.overload / 100));
+
+    // Socket Base
+    this.roundRectPath(ctx, x, y + h - 22, w, 22, 4);
+    ctx.fillStyle = "#32271d";
+    ctx.fill();
+    ctx.strokeStyle = "#8a6729";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Glass Bulb Envelope
+    const bulbH = h - 24;
+    this.roundRectPath(ctx, x + 5, y, w - 10, bulbH, (w - 10) * 0.48);
+    ctx.fillStyle = "rgba(18, 15, 13, 0.85)";
+    ctx.fill();
+    ctx.strokeStyle = heat > 0.75 ? "#ff5c47" : "rgba(220, 210, 195, 0.35)";
+    ctx.lineWidth = heat > 0.75 ? 2 : 1.5;
+    ctx.stroke();
+
+    // Rising Thermal Glow inside tube
+    ctx.save();
+    this.roundRectPath(ctx, x + 7, y + 2, w - 14, bulbH - 4, (w - 14) * 0.45);
+    ctx.clip();
+
+    const fillH = (bulbH - 8) * heat;
+    const fy = y + bulbH - 4 - fillH;
+    const glow = ctx.createLinearGradient(x, fy, x, y + bulbH);
+    if (heat > 0.72) {
+      glow.addColorStop(0, "#ff4e3a");
+      glow.addColorStop(1, "#8c130a");
+    } else if (heat > 0.4) {
+      glow.addColorStop(0, "#ffae34");
+      glow.addColorStop(1, "#87480a");
+    } else {
+      glow.addColorStop(0, "#46f0c8");
+      glow.addColorStop(1, "#135243");
+    }
+    ctx.fillStyle = glow;
+    ctx.fillRect(x + 7, fy, w - 14, fillH + 4);
+
+    // Internal filament coil
+    ctx.beginPath();
+    const midX = x + w * 0.5;
+    for (let cy = y + 20; cy < y + bulbH - 12; cy += 10) {
+      ctx.lineTo(midX - 6, cy);
+      ctx.lineTo(midX + 6, cy + 5);
+    }
+    ctx.strokeStyle = `rgba(255, 210, 140, ${0.28 + heat * 0.65})`;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Glass specular highlight
+    ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+    ctx.fillRect(x + 11, y + 10, 4, bulbH - 22);
+    ctx.restore();
+
+    // Label below tube
+    ctx.font = '700 10px "Consolas", monospace';
+    ctx.textAlign = "center";
+    ctx.fillStyle = heat > 0.75 ? "#ff6b57" : "#cfc0a3";
+    ctx.fillText(state.sandbox ? "SAFE" : `COIL ${Math.round(state.overload)}%`, x + w * 0.5, y + h + 13);
+  }
+
+  drawParticlesAndText(ctx, state) {
+    for (const p of state.particles) {
+      ctx.save();
+      ctx.globalAlpha = p.alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (const t of state.floatingTexts) {
+      ctx.save();
+      ctx.globalAlpha = t.alpha;
+      ctx.font = `700 ${Math.round(14 * t.scale)}px "Consolas", monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#0b0907";
+      ctx.fillText(t.text, t.x + 1, t.y + 1);
+      ctx.fillStyle = t.color;
+      ctx.fillText(t.text, t.x, t.y);
+      ctx.restore();
+    }
+  }
+}

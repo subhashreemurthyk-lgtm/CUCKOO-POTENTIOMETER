@@ -1,0 +1,406 @@
+:root {
+  --bg-deep: #110e0b;
+  --bg-bench: #1b1611;
+  --walnut-dark: #2c1c12;
+  --walnut-light: #4a3020;
+  --brass: #d4a64a;
+  --brass-bright: #f2cf7e;
+  --brass-dim: #7f6027;
+  --cream: #f4ebd9;
+  --muted: #b5a68e;
+  --phosphor: #46f0c8;
+  --amber: #ffae34;
+  --danger: #ff4e3a;
+  --panel-bg: rgba(20, 16, 13, 0.94);
+  --font-display: "Georgia", "Times New Roman", serif;
+  --font-ui: "Trebuchet MS", "Segoe UI", sans-serif;
+  --font-mono: "Consolas", "Courier New", monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #2a2119 0%, #120e0b 70%, #090705 100%);
+  color: var(--cream);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+  background: linear-gradient(180deg, #251d16 0%, #18130e 100%);
+  border-bottom: 2px solid #3c2c1c;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
+  z-index: 10;
+  flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.model-badge {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #16110c;
+  background: linear-gradient(180deg, var(--brass-bright), var(--brass));
+  padding: 4px 9px;
+  border-radius: 3px;
+  border: 1px solid #8a6624;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.brand h1 {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  color: var(--cream);
+  font-weight: 600;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stage-wrap {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+}
+
+#game-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 10px;
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.75),
+    inset 0 0 0 1px rgba(212, 166, 74, 0.18);
+  touch-action: none;
+  cursor: grab;
+}
+
+#game-canvas:active {
+  cursor: grabbing;
+}
+
+/* Buttons */
+.btn {
+  font-family: var(--font-ui);
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 9px 18px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, var(--brass-bright) 0%, var(--brass) 55%, #b18230 100%);
+  color: #19120a;
+  border-color: #6d4f1c;
+  box-shadow: 0 3px 12px rgba(212, 166, 74, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #fae09f 0%, #dfb45b 60%, #bf8f38 100%);
+}
+
+.btn-secondary {
+  background: linear-gradient(180deg, #274841 0%, #19312c 100%);
+  color: #bdf9ea;
+  border-color: #3a7567;
+  box-shadow: 0 2px 10px rgba(70, 240, 200, 0.15);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #315a51 0%, #204039 100%);
+}
+
+.btn-ghost {
+  background: rgba(255, 240, 210, 0.06);
+  color: var(--cream);
+  border-color: rgba(212, 166, 74, 0.28);
+  padding: 6px 12px;
+  font-size: 0.82rem;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: rgba(212, 166, 74, 0.16);
+  border-color: var(--brass);
+}
+
+/* Overlays */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(8, 6, 4, 0.72);
+  backdrop-filter: blur(5px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+  z-index: 20;
+}
+
+.overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.panel {
+  width: min(640px, 100%);
+  background: linear-gradient(165deg, #221b15 0%, #15110d 100%);
+  border: 2px solid var(--brass-dim);
+  border-radius: 10px;
+  padding: 24px 28px;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.85),
+    inset 0 0 0 1px rgba(242, 207, 126, 0.14);
+  text-align: center;
+}
+
+.panel-compact {
+  width: min(440px, 100%);
+}
+
+.panel-wide {
+  width: min(760px, 100%);
+  text-align: left;
+}
+
+.panel-wide h2,
+.panel-wide .panel-plate,
+.panel-wide .panel-actions {
+  text-align: center;
+  justify-content: center;
+}
+
+.panel-plate {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  color: var(--brass-bright);
+  background: rgba(212, 166, 74, 0.1);
+  border: 1px solid rgba(212, 166, 74, 0.35);
+  padding: 3px 10px;
+  border-radius: 3px;
+  margin-bottom: 12px;
+}
+
+.panel h2 {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  color: var(--cream);
+  margin-bottom: 10px;
+}
+
+.subtitle {
+  color: var(--muted);
+  font-size: 0.94rem;
+  line-height: 1.5;
+  margin-bottom: 18px;
+}
+
+.difficulty-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.diff-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(212, 166, 74, 0.25);
+  background: rgba(255, 248, 232, 0.03);
+  color: var(--cream);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+
+.diff-btn strong {
+  font-size: 0.92rem;
+  color: var(--brass-bright);
+}
+
+.diff-btn span {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.diff-btn:hover {
+  background: rgba(212, 166, 74, 0.09);
+  border-color: rgba(212, 166, 74, 0.55);
+}
+
+.diff-btn.active {
+  background: rgba(212, 166, 74, 0.16);
+  border-color: var(--brass-bright);
+  box-shadow: 0 0 14px rgba(212, 166, 74, 0.22);
+}
+
+.controls-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 16px;
+  padding: 10px 12px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 6px;
+  margin-bottom: 20px;
+  font-size: 0.8rem;
+  color: #d7ccb7;
+}
+
+kbd {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: #2f261d;
+  border: 1px solid #594734;
+  color: var(--brass-bright);
+  margin: 0 2px;
+}
+
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.best-score-line {
+  margin-top: 14px;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  color: var(--phosphor);
+}
+
+/* Stats grid on Game Over */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.stat-box {
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(212, 166, 74, 0.2);
+  border-radius: 6px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.stat-val {
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--brass-bright);
+}
+
+/* Manual */
+.manual-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin: 14px 0 20px;
+}
+
+.manual-col h3 {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--brass-bright);
+  margin: 10px 0 5px;
+}
+
+.manual-col h3:first-child {
+  margin-top: 0;
+}
+
+.manual-col p {
+  font-size: 0.87rem;
+  line-height: 1.52;
+  color: #d6cbb7;
+}
+
+@media (max-width: 680px) {
+  .brand h1 {
+    font-size: 0.96rem;
+  }
+
+  .difficulty-group,
+  .stats-grid,
+  .manual-body {
+    grid-template-columns: 1fr;
+  }
+
+  .panel {
+    padding: 18px 16px;
+    max-height: 88vh;
+    overflow-y: auto;
+  }
+}

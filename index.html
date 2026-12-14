@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>G1068 Cuckoo Potentiometer</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="model-badge">MODEL G1068</span>
+        <h1>Cuckoo Potentiometer</h1>
+      </div>
+      <div class="toolbar">
+        <button id="btn-manual" class="btn btn-ghost" type="button" title="Calibration Manual (H)">Manual</button>
+        <button id="btn-mute" class="btn btn-ghost" type="button" title="Toggle Audio (M)">Audio: ON</button>
+        <button id="btn-pause" class="btn btn-ghost" type="button" title="Pause (P / Esc)" disabled>Pause</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="game-canvas" aria-label="G1068 Cuckoo Potentiometer Game Canvas"></canvas>
+
+      <!-- Start Overlay -->
+      <section id="overlay-start" class="overlay active" aria-labelledby="start-title">
+        <div class="panel">
+          <div class="panel-plate">SERIAL NO. G1068-HW • HOROLOGICAL CALIBRATOR</div>
+          <h2 id="start-title">G1068 Cuckoo Potentiometer</h2>
+          <p class="subtitle">
+            Tune the rotary resistance dial to catch incoming harmonic pulses on the escapement gate.
+            Track sustained cuckoo waves and strike the chime when the clockwork bird emerges!
+          </p>
+
+          <div class="difficulty-group" role="group" aria-label="Calibration Difficulty">
+            <button class="diff-btn" data-diff="apprentice" type="button">
+              <strong>Apprentice</strong>
+              <span>68 BPM • Wide tolerance</span>
+            </button>
+            <button class="diff-btn active" data-diff="horologist" type="button">
+              <strong>Horologist</strong>
+              <span>84 BPM • Standard bench</span>
+            </button>
+            <button class="diff-btn" data-diff="master" type="button">
+              <strong>Master</strong>
+              <span>104 BPM • Razor calibration</span>
+            </button>
+          </div>
+
+          <div class="controls-strip">
+            <div><kbd>Drag</kbd> / <kbd>Wheel</kbd> / <kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Turn Dial</div>
+            <div><kbd>Shift</kbd> Fine Tune</div>
+            <div><kbd>Space</kbd> / <kbd>Click Chime</kbd> Strike Cuckoo</div>
+          </div>
+
+          <div class="panel-actions">
+            <button id="btn-start" class="btn btn-primary" type="button">Power On Unit</button>
+            <button id="btn-sandbox" class="btn btn-secondary" type="button">Free-Tune Bench</button>
+          </div>
+          <p class="best-score-line">Bench Record: <span id="start-best-score">0</span> pts</p>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="overlay-pause" class="overlay" aria-labelledby="pause-title">
+        <div class="panel panel-compact">
+          <div class="panel-plate">ESCAPEMENT LOCKED</div>
+          <h2 id="pause-title">Calibration Paused</h2>
+          <p class="subtitle">Mainspring tension held steady.</p>
+          <div class="panel-actions">
+            <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+            <button id="btn-restart-pause" class="btn btn-secondary" type="button">Reset Unit</button>
+            <button id="btn-quit" class="btn btn-ghost" type="button">Main Bench</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="overlay-gameover" class="overlay" aria-labelledby="gameover-title">
+        <div class="panel">
+          <div class="panel-plate">THERMAL BREAKER TRIPPED</div>
+          <h2 id="gameover-title">Coil Overload</h2>
+          <p class="subtitle" id="gameover-reason">Vacuum tube resonance exceeded safe operating limits.</p>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">Final Score</span>
+              <span class="stat-val" id="go-score">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Best Score</span>
+              <span class="stat-val" id="go-best">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Max Combo</span>
+              <span class="stat-val" id="go-combo">0x</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Hours Wound</span>
+              <span class="stat-val" id="go-hours">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Exact Locks</span>
+              <span class="stat-val" id="go-exact">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Accuracy</span>
+              <span class="stat-val" id="go-accuracy">0%</span>
+            </div>
+          </div>
+
+          <div class="panel-actions">
+            <button id="btn-retry" class="btn btn-primary" type="button">Re-Energize G1068</button>
+            <button id="btn-menu" class="btn btn-ghost" type="button">Main Bench</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Manual Modal -->
+      <section id="overlay-manual" class="overlay" aria-labelledby="manual-title">
+        <div class="panel panel-wide">
+          <div class="panel-plate">OPERATOR HANDBOOK • REV 1068-B</div>
+          <h2 id="manual-title">G1068 Operating Manual</h2>
+          <div class="manual-body">
+            <div class="manual-col">
+              <h3>1. Rotary Potentiometer</h3>
+              <p>
+                Turn the bakelite dial from <strong>0.00 kΩ</strong> to <strong>10.00 kΩ</strong>.
+                Incoming signal pulses travel down the CRT oscilloscope toward the vertical
+                <strong>Escapement Gate</strong>. Match your amber wiper needle to the cyan pulse marker before it crosses the gate.
+              </p>
+              <h3>2. Sustained Harmonic Waves</h3>
+              <p>
+                Connected wave ribbons require continuous tracking! Keep your dial inside the glowing
+                envelope as it curves to build rapid tick-bonus points and cool the vacuum coils.
+              </p>
+            </div>
+            <div class="manual-col">
+              <h3>3. Cuckoo Escapement Events</h3>
+              <p>
+                Every 12 wound pulses completes an hour on the brass clockface. The wooden doors snap open and the
+                <strong>G1068 Cuckoo Bird</strong> pops out! Tune to the golden cuckoo target and press
+                <kbd>Space</kbd> (or click the flashing <strong>CHIME</strong> lever) before the bird retracts for a massive combo surge.
+              </p>
+              <h3>4. Thermal Overload</h3>
+              <p>
+                Missing signals or ignoring a cuckoo chime heats the coil gauge. Exact locks vent heat back down.
+                In <strong>Free-Tune Bench</strong> mode, there is no overload—experiment freely with tones and clockwork!
+              </p>
+            </div>
+          </div>
+          <div class="panel-actions">
+            <button id="btn-close-manual" class="btn btn-primary" type="button">Close Manual</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
