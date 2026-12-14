@@ -3,271 +3,6 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>G1068 Cuckoo Potentiometer</title>
-  <link rel="stylesheet" href="css/style.css">
-</head>
-
-<body>
-  <div class="app-shell">
-    <header class="top-bar">
-      <div class="brand">
-        <span class="model-badge">MODEL G1068</span>
-        <h1>Cuckoo Potentiometer</h1>
-      </div>
-      <div class="toolbar">
-        <button id="btn-manual" class="btn btn-ghost" type="button" title="Calibration Manual (H)">Manual</button>
-        <button id="btn-mute" class="btn btn-ghost" type="button" title="Toggle Audio (M)">Audio: ON</button>
-        <button id="btn-pause" class="btn btn-ghost" type="button" title="Pause (P / Esc)" disabled>Pause</button>
-      </div>
-    </header>
-
-    <main class="stage-wrap">
-      <canvas id="game-canvas" aria-label="G1068 Cuckoo Potentiometer Game Canvas"></canvas>
-
-      <!-- Start Overlay -->
-      <section id="overlay-start" class="overlay active" aria-labelledby="start-title">
-        <div class="panel panel-clockmenu">
-          <span class="corner-rivet rivet-tl" aria-hidden="true"></span>
-          <span class="corner-rivet rivet-tr" aria-hidden="true"></span>
-          <span class="corner-rivet rivet-bl" aria-hidden="true"></span>
-          <span class="corner-rivet rivet-br" aria-hidden="true"></span>
-
-          <div class="clock-crest" aria-hidden="true">
-            <svg class="crest-gear crest-gear-left" viewBox="0 0 64 64" width="46" height="46">
-              <path
-                d="M28 4h8l2 7a20 20 0 0 1 6 2.5l6.4-3.6 5.6 5.6-3.6 6.4A20 20 0 0 1 55 28l7 2v8l-7 2a20 20 0 0 1-2.5 6l3.6 6.4-5.6 5.6-6.4-3.6A20 20 0 0 1 36 55l-2 7h-8l-2-7a20 20 0 0 1-6-2.5l-6.4 3.6-5.6-5.6 3.6-6.4A20 20 0 0 1 9 36l-7-2v-8l7-2a20 20 0 0 1 2.5-6L7.9 11.6l5.6-5.6 6.4 3.6A20 20 0 0 1 26 9z"
-                fill="currentColor" />
-              <circle cx="32" cy="32" r="10" fill="#1b140e" />
-            </svg>
-
-            <div class="crest-dial-wrap">
-              <svg class="crest-dial" viewBox="0 0 100 100" width="84" height="84">
-                <circle cx="50" cy="50" r="46" fill="#23180f" stroke="#d4a64a" stroke-width="3.5" />
-                <circle cx="50" cy="50" r="40" fill="#efe2c8" stroke="#7f6027" stroke-width="1.5" />
-                <text x="50" y="21" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold"
-                  fill="#2b1b0e">XII</text>
-                <text x="80" y="53" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold"
-                  fill="#2b1b0e">III</text>
-                <text x="50" y="85" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold"
-                  fill="#2b1b0e">VI</text>
-                <text x="20" y="53" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold"
-                  fill="#2b1b0e">IX</text>
-                <line class="crest-hand-hour" x1="50" y1="50" x2="50" y2="29" stroke="#24160b" stroke-width="3.2"
-                  stroke-linecap="round" />
-                <line class="crest-hand-min" x1="50" y1="50" x2="67" y2="36" stroke="#8a291b" stroke-width="2.2"
-                  stroke-linecap="round" />
-                <circle cx="50" cy="50" r="3.6" fill="#c9963b" stroke="#24160b" stroke-width="1" />
-              </svg>
-              <div class="crest-pendulum">
-                <div class="crest-pendulum-rod"></div>
-                <div class="crest-pendulum-bob"></div>
-              </div>
-            </div>
-
-            <svg class="crest-gear crest-gear-right" viewBox="0 0 64 64" width="46" height="46">
-              <path
-                d="M28 4h8l2 7a20 20 0 0 1 6 2.5l6.4-3.6 5.6 5.6-3.6 6.4A20 20 0 0 1 55 28l7 2v8l-7 2a20 20 0 0 1-2.5 6l3.6 6.4-5.6 5.6-6.4-3.6A20 20 0 0 1 36 55l-2 7h-8l-2-7a20 20 0 0 1-6-2.5l-6.4 3.6-5.6-5.6 3.6-6.4A20 20 0 0 1 9 36l-7-2v-8l7-2a20 20 0 0 1 2.5-6L7.9 11.6l5.6-5.6 6.4 3.6A20 20 0 0 1 26 9z"
-                fill="currentColor" />
-              <circle cx="32" cy="32" r="10" fill="#1b140e" />
-            </svg>
-          </div>
-
-          <div class="panel-plate">EST. 1898 • MODEL G1068 • MASTER HOROLOGIST BENCH</div>
-          <h2 id="start-title" class="clock-title">G1068 Cuckoo Potentiometer</h2>
-          <p class="subtitle">
-            Calibrate the brass resistance dial to harmonize incoming pulses on the escapement gate,
-            and strike the chime whenever the clockwork cuckoo emerges.
-          </p>
-
-          <div class="difficulty-group" role="group" aria-label="Calibration Difficulty">
-            <button class="diff-btn" data-diff="apprentice" type="button">
-              <strong>Apprentice</strong>
-              <span>68 BPM • Wide tolerance</span>
-            </button>
-            <button class="diff-btn active" data-diff="horologist" type="button">
-              <strong>Horologist</strong>
-              <span>84 BPM • Standard bench</span>
-            </button>
-            <button class="diff-btn" data-diff="master" type="button">
-              <strong>Master</strong>
-              <span>104 BPM • Razor calibration</span>
-            </button>
-          </div>
-
-          <div class="menu-stack" role="navigation" aria-label="Main Menu">
-            <button id="btn-start" class="btn btn-primary btn-menu-main" type="button">
-              <span class="menu-icon" aria-hidden="true">⚙</span>
-              <span>Play Game</span>
-            </button>
-
-            <div class="menu-secondary-row">
-              <button id="btn-start-instructions" class="btn btn-brass-outline" type="button">
-                <span class="menu-icon" aria-hidden="true">📜</span>
-                <span>Instructions</span>
-              </button>
-              <button id="btn-start-sound" class="btn btn-brass-outline" type="button" aria-pressed="false">
-                <span class="menu-icon" aria-hidden="true">🔔</span>
-                <span>Sound: ON</span>
-              </button>
-              <button id="btn-sandbox" class="btn btn-secondary" type="button">
-                <span class="menu-icon" aria-hidden="true">🎛</span>
-                <span>Free-Tune Bench</span>
-              </button>
-              <button id="btn-exit" class="btn btn-danger-outline" type="button">
-                <span class="menu-icon" aria-hidden="true">⏻</span>
-                <span>Exit</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="controls-strip">
-            <div><kbd>Drag</kbd> / <kbd>Wheel</kbd> / <kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Turn Dial
-            </div>
-            <div><kbd>Shift</kbd> Fine Tune</div>
-            <div><kbd>Space</kbd> / <kbd>Click Chime</kbd> Strike Cuckoo</div>
-          </div>
-
-          <p class="best-score-line">Bench Record: <span id="start-best-score">0</span> pts</p>
-        </div>
-      </section>
-
-      <!-- Exit / Powered Down Overlay -->
-      <section id="overlay-exit" class="overlay" aria-labelledby="exit-title">
-        <div class="panel panel-compact panel-clockmenu">
-          <span class="corner-rivet rivet-tl" aria-hidden="true"></span>
-          <span class="corner-rivet rivet-tr" aria-hidden="true"></span>
-          <span class="corner-rivet rivet-bl" aria-hidden="true"></span>
-          <span class="corner-rivet rivet-br" aria-hidden="true"></span>
-          <div class="panel-plate">MAINSPRING UNWOUND • STANDBY</div>
-          <h2 id="exit-title" class="clock-title">G1068 Powered Down</h2>
-          <p class="subtitle">
-            The workshop lantern is dimmed and the escapement rests quietly.
-            You may safely close this tab or re-energize the clockwork bench below.
-          </p>
-          <div class="panel-actions">
-            <button id="btn-reenter" class="btn btn-primary" type="button">Return to Start Menu</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Pause Overlay -->
-      <section id="overlay-pause" class="overlay" aria-labelledby="pause-title">
-        <div class="panel panel-compact">
-          <div class="panel-plate">ESCAPEMENT LOCKED</div>
-          <h2 id="pause-title">Calibration Paused</h2>
-          <p class="subtitle">Mainspring tension held steady.</p>
-          <div class="panel-actions">
-            <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
-            <button id="btn-restart-pause" class="btn btn-secondary" type="button">Reset Unit</button>
-            <button id="btn-quit" class="btn btn-ghost" type="button">Main Bench</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Game Over Overlay -->
-      <section id="overlay-gameover" class="overlay" aria-labelledby="gameover-title">
-        <div class="panel">
-          <div class="panel-plate">THERMAL BREAKER TRIPPED</div>
-          <h2 id="gameover-title">Coil Overload</h2>
-          <p class="subtitle" id="gameover-reason">Vacuum tube resonance exceeded safe operating limits.</p>
-
-          <div class="stats-grid">
-            <div class="stat-box">
-              <span class="stat-label">Final Score</span>
-              <span class="stat-val" id="go-score">0</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">Best Score</span>
-              <span class="stat-val" id="go-best">0</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">Max Combo</span>
-              <span class="stat-val" id="go-combo">0x</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">Hours Wound</span>
-              <span class="stat-val" id="go-hours">0</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">Exact Locks</span>
-              <span class="stat-val" id="go-exact">0</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">Accuracy</span>
-              <span class="stat-val" id="go-accuracy">0%</span>
-            </div>
-          </div>
-
-          <div class="panel-actions">
-            <button id="btn-retry" class="btn btn-primary" type="button">Re-Energize G1068</button>
-            <button id="btn-menu" class="btn btn-ghost" type="button">Main Bench</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Manual Modal -->
-      <section id="overlay-manual" class="overlay" aria-labelledby="manual-title">
-        <div class="panel panel-wide">
-          <div class="panel-plate">OPERATOR HANDBOOK • REV 1068-B</div>
-          <h2 id="manual-title">G1068 Operating Manual</h2>
-          <div class="manual-body">
-            <div class="manual-col">
-              <h3>1. Level 1: Beginner Attic</h3>
-              <p>
-                Begin on the calm <strong>Two-Node Potentiometer</strong> bench with zero moving obstacles.
-                Turn the dial from <strong>0.00 kΩ</strong> to <strong>10.00 kΩ</strong> to balance voltage between
-                <strong>Motor A</strong> and <strong>Motor B</strong> inside the glowing target zone, holding steady
-                (or pressing <kbd>Space</kbd>) to lock each step.
-              </p>
-              <h3>2. Level 2+: Oscilloscope &amp; Waves</h3>
-              <p>
-                From Level 2 onward, incoming pulses and sustained harmonic waves travel toward the vertical
-                <strong>Escapement Gate</strong>. Match your amber needle to the cyan signal and track curving ribbons
-                continuously.
-              </p>
-            </div>
-            <div class="manual-col">
-              <h3>3. Cuckoo Escapement Events</h3>
-              <p>
-                Every 12 wound pulses completes an hour on the brass clockface. The wooden doors snap open and the
-                <strong>G1068 Cuckoo Bird</strong> pops out! Tune to the golden cuckoo target and press
-                <kbd>Space</kbd> (or click the flashing <strong>CHIME</strong> lever) before the bird retracts for a
-                massive combo surge.
-              </p>
-              <h3>4. Thermal Overload</h3>
-              <p>
-                Missing signals or ignoring a cuckoo chime heats the coil gauge. Exact locks vent heat back down.
-                In <strong>Free-Tune Bench</strong> mode, there is no overload—experiment freely with tones and
-                clockwork!
-              </p>
-            </div>
-          </div>
-          <div class="panel-actions">
-            <button id="btn-close-manual" class="btn btn-primary" type="button">Close Manual</button>
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <script src="js/audio.js"></script>
-  <script src="js/entities.js"></script>
-  <script src="js/background.js"></script>
-  <script src="js/renderer.js"></script>
-  <script src="js/game.js"></script>
-  <script src="js/phase.js"></script>
-  <script src="js/level2.js"></script>
-  <script src="js/level3.js"></script>
-
-</body>
-
-</html>
-<!DOCTYPE html>
-<html lang="en">
-
-<head>
-  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Clockwork Circuit</title>
   <style>
@@ -287,49 +22,93 @@
       }
     }
 
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       margin: 0;
-      padding: 10px;
+      padding: 8px;
       background: var(--page);
       color: var(--ink);
       font-family: "Trebuchet MS", sans-serif;
       text-align: center;
+      -webkit-user-select: none;
+      user-select: none;
     }
 
     canvas {
+      display: block;
+      margin: 0 auto;
       width: 100%;
       max-width: 800px;
+      aspect-ratio: 16/9;
       border-radius: 8px;
+      touch-action: manipulation;
     }
 
     div {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 8px;
-      margin: 8px 0;
+      gap: 6px;
+      margin: 6px 0;
     }
 
     button {
       font: inherit;
-      padding: 12px 14px;
+      padding: 10px 12px;
       border: 2px solid var(--ink);
       border-radius: 8px;
       background: var(--btn);
       color: var(--ink);
-      touch-action: none;
-      user-select: none;
     }
 
     button:disabled {
       opacity: .4;
+    }
+
+    #pad button {
+      flex: 1;
+      max-width: 120px;
+      min-height: 52px;
+      padding: 10px 2px;
+      touch-action: none;
+      -webkit-touch-callout: none;
+    }
+
+    p {
+      font-size: .85rem;
+      margin: 6px 0;
+    }
+
+    /* Phone held sideways: shrink the canvas so the controls stay on screen */
+    @media (max-height:500px) and (orientation:landscape) {
+      canvas {
+        width: min(100%, calc((100vh - 80px) * 16 / 9));
+      }
+
+      #menu button {
+        padding: 2px 6px;
+        font-size: .75rem;
+      }
+
+      #menu,
+      #pad {
+        margin: 3px 0;
+      }
+
+      #pad button {
+        min-height: 38px;
+        padding: 4px;
+      }
     }
   </style>
 </head>
 
 <body>
   <div id="menu"></div>
-  <canvas id="game" width="800" height="450"></canvas>
+  <canvas id="game"></canvas>
   <div id="pad">
     <button data-key="left">Left</button>
     <button data-key="right">Right</button>
@@ -338,10 +117,12 @@
     <button data-key="turn">Turn</button>
   </div>
   <p>A/D or arrows move, Space jumps, G flips, hold E to turn a knob, Esc opens the menu.</p>
+  <button id="reset">Reset progress</button>
 
   <script>
-    const ctx = document.getElementById("game").getContext("2d");
-    const FLOOR = 400, CEIL = 40;
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const FLOOR = 400, CEIL = 40, SAVE_KEY = "clockworkCircuitSave";
 
     // ---------- Level data ----------
     const C = (x, y, v, pulse = false) => ({ x, y, v, pulse });
@@ -434,17 +215,43 @@
         ]
       }
     ];
-    console.assert(LEVELS.length === 5 && LEVELS.every(l => l.phases.length === 4),
-      "Expected 5 levels with 4 phases each");
 
-    // ---------- Progress ----------
+    // ---------- State ----------
     const done = LEVELS.map(l => l.phases.map(() => false));
-    let unlocked = 1, level = 0, phase = 0, lives = 3, state = "menu";
-    let player, cells, pots, volts, turning, t = 0, message = "";
+    let best = [0, 0, 0, 0, 0], unlocked = 1, checkpoint = null;
+    let level = 0, phase = 0, lives = 3, score = 0, clean = true, state = "menu";
+    let player, cells, pots, volts, turning, summary = null, t = 0, message = "";
+
     const current = () => LEVELS[level].phases[phase];
     const target = () => current().cells.reduce((sum, c) => sum + c.v, 0);
     const doorOpen = () => volts >= target() && pots.every(k => k.locked);
+    const whole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 
+    // ---------- Save and load ----------
+    function saveGame() {
+      try {
+        localStorage.setItem(SAVE_KEY,
+          JSON.stringify({ unlocked, done, best, checkpoint }));
+      } catch (e) { console.warn("Could not save", e); }
+    }
+
+    function loadGame() {
+      try {
+        const data = JSON.parse(localStorage.getItem(SAVE_KEY));
+        if (!data) return;
+        if (whole(data.unlocked, 1, 5)) unlocked = data.unlocked;
+        done.forEach((row, i) =>
+          row.forEach((_, j) => row[j] = data.done?.[i]?.[j] === true));
+        best = best.map((_, i) => Number(data.best?.[i]) || 0);
+        const c = data.checkpoint;
+        if (c && whole(c.level, 0, 4) && whole(c.phase, 0, 3) && whole(c.lives, 1, 3))
+          checkpoint = c;
+      } catch (e) { console.warn("Could not load save", e); }
+    }
+
+    const makeCheckpoint = () => checkpoint = { level, phase, lives, score, clean };
+
+    // ---------- Game flow ----------
     function renderMenu() {
       const menu = document.getElementById("menu");
       menu.innerHTML = "";
@@ -460,7 +267,10 @@
 
     function startLevel(i) {
       if (i >= unlocked) return;
-      level = i; phase = 0; lives = 3; message = "";
+      level = i; phase = 0; lives = 3; score = 0; clean = true; message = "";
+      if (checkpoint && checkpoint.level === i) {
+        ({ phase, lives, score, clean } = checkpoint);
+      }
       loadPhase();
       state = "play";
     }
@@ -473,25 +283,64 @@
     }
 
     function completePhase() {
+      const lastPhase = phase === 3;
+      const parts = {
+        "Phase clear": 500,
+        "Voltage": volts * 5,
+        "Knobs": pots.length * 100,
+        "Time bonus": Math.max(0, 600 - Math.floor(t) * 10),
+        "Flawless bonus": clean ? 250 : 0
+      };
+      if (lastPhase) {
+        parts["Level clear"] = 1000;
+        parts["Lives bonus"] = lives * 300;
+        parts["Perfect level"] = lives === 3 ? 1000 : 0;
+      }
+      score += Object.values(parts).reduce((a, b) => a + b, 0);
+      const newBest = score > best[level];
+      if (newBest) best[level] = score;
       done[level][phase] = true;
       message = "";
-      if (phase < 3) {
+      clean = true;
+
+      if (!lastPhase) {
         phase++;
         loadPhase();
-      } else if (level < 4) {
-        unlocked = Math.max(unlocked, level + 2);
-        state = "cleared";
+        makeCheckpoint();
       } else {
-        state = "won";
+        summary = { parts, score, newBest, stars: lives };
+        checkpoint = null;
+        if (level < 4) {
+          unlocked = Math.max(unlocked, level + 2);
+          state = "cleared";
+        } else {
+          state = "won";
+        }
       }
+      saveGame();
       renderMenu();
     }
 
     function die(why) {
       lives--;
       message = why;
-      if (lives <= 0) state = "over";
-      else loadPhase();
+      clean = false;
+      if (lives <= 0) {
+        state = "over";
+        checkpoint = null;
+      } else {
+        loadPhase();
+        makeCheckpoint();
+      }
+      saveGame();
+    }
+
+    // Enter key or a tap on the canvas moves past a screen
+    function advance() {
+      if (state === "menu") startLevel(unlocked - 1);
+      else if (state === "cleared") startLevel(level + 1);
+      else if (state === "over") startLevel(level);
+      else if (state === "won") state = "menu";
     }
 
     // ---------- Input ----------
@@ -502,15 +351,12 @@
       Enter: "start", Escape: "menu"
     };
     const keyName = e => map[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    const releaseAll = () => Object.keys(keys).forEach(k => keys[k] = false);
 
     function press(k) {
-      if (k === "menu") { state = "menu"; return; }
+      if (k === "menu") { state = "menu"; releaseAll(); return; }
       if (state !== "play") {
-        if (k !== "start") return;
-        if (state === "menu") startLevel(unlocked - 1);
-        else if (state === "cleared") startLevel(level + 1);
-        else if (state === "over") startLevel(level);
-        else state = "menu";
+        if (k === "start") advance();
         return;
       }
       if (k === "jump" && player.ground) {
@@ -524,17 +370,27 @@
     addEventListener("keydown", e => {
       const k = keyName(e);
       if (!k) return;
+      // Let Enter and Space work on a menu button that has keyboard focus
+      if (state !== "play" && e.target.tagName === "BUTTON" &&
+        (e.key === "Enter" || e.key === " ")) return;
       e.preventDefault();
       if (!e.repeat) press(k);
       keys[k] = true;
     });
-    addEventListener("keyup", e => keys[keyName(e)] = false);
-    addEventListener("blur", () => Object.keys(keys).forEach(k => keys[k] = false));
+    addEventListener("keyup", e => { const k = keyName(e); if (k) keys[k] = false; });
+    addEventListener("blur", releaseAll);
+    canvas.addEventListener("click", () => { if (state !== "play") advance(); });
+    document.getElementById("pad").addEventListener("contextmenu", e => e.preventDefault());
     document.querySelectorAll("#pad button").forEach(b => {
       const k = b.dataset.key;
-      b.onpointerdown = () => { keys[k] = true; press(k); };
+      b.onpointerdown = e => { e.preventDefault(); keys[k] = true; press(k); };
       b.onpointerup = b.onpointerleave = b.onpointercancel = () => keys[k] = false;
     });
+    document.getElementById("reset").onclick = () => {
+      if (!confirm("Delete all saved progress and high scores?")) return;
+      try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
+      location.reload();
+    };
 
     // ---------- Mechanics ----------
     const overlap = (a, x, y, w, h) =>
@@ -588,6 +444,7 @@
       if (p.y + p.h >= FLOOR) { p.y = FLOOR - p.h; p.vy = 0; if (p.g === 1) p.ground = true; }
       if (p.y <= CEIL) { p.y = CEIL; p.vy = 0; if (p.g === -1) p.ground = true; }
 
+      // Knobs are set from left to right
       const next = pots.find(k => !k.locked);
       if (keys.turn && next && Math.abs(p.x + p.w / 2 - next.x) < 25) {
         next.value = (next.value + 35 * dt) % 100;
@@ -637,24 +494,49 @@
       ctx.fillText(s, x, y);
     }
 
+    // Keep the picture sharp on phones and high resolution screens
+    function fitCanvas() {
+      const ratio = window.devicePixelRatio || 1;
+      const width = Math.round(canvas.clientWidth * ratio);
+      if (width && canvas.width !== width) {
+        canvas.width = width;
+        canvas.height = Math.round(width * 9 / 16);
+      }
+      ctx.setTransform(canvas.width / 800, 0, 0, canvas.height / 450, 0, 0);
+    }
+
+    function drawScreen() {
+      if ((state === "cleared" || state === "won") && summary) {
+        text(state === "won" ? "Game complete!" : `Level ${level + 1} complete!`,
+          400, 45, 32, "#e6b44c");
+        text("★".repeat(summary.stars) + "☆".repeat(3 - summary.stars), 400, 85, 32, "#e6b44c");
+        text("Final phase and level rewards", 400, 115, 16);
+        Object.entries(summary.parts).forEach(([name, points], i) => {
+          text(name, 260, 145 + i * 25, 17, "#eef0f6", "left");
+          text(`+${points}`, 540, 145 + i * 25, 17, "#7fd4ff", "right");
+        });
+        text(`Level score: ${summary.score}`, 400, 375, 24);
+        if (summary.newBest) text("New high score!", 400, 402, 18, "#7ee0a1");
+        text("Tap here or press Enter to continue", 400, 435, 18);
+        return;
+      }
+      const [title, hint] = state === "over"
+        ? ["Out of lives", "Tap here or press Enter to retry"]
+        : ["Clockwork Circuit", "Choose a level, or tap here to play"];
+      const total = best.reduce((a, b) => a + b, 0);
+      const count = done.flat().filter(Boolean).length;
+      text(title, 400, 190, 36, "#e6b44c");
+      text(hint, 400, 245, 22);
+      text(`Phases completed: ${count} / 20`, 400, 290, 20, "#7fd4ff");
+      text(`Total high score: ${total}`, 400, 325, 20, "#e6b44c");
+    }
+
     function draw() {
+      fitCanvas();
       box("#232845", 0, 0, 800, 450);
       box("#4a5180", 0, FLOOR, 800, 50);
       box("#4a5180", 0, 0, 800, CEIL);
-
-      if (state !== "play") {
-        const total = done.flat().filter(Boolean).length;
-        const [title, hint] = {
-          menu: ["Clockwork Circuit", "Choose a level, or press Enter"],
-          cleared: [`Level ${level + 1} complete!`, "Press Enter or tap the next level"],
-          over: ["Out of lives", "Press Enter or tap a level to retry"],
-          won: ["All five levels complete!", "Press Enter for the menu"]
-        }[state];
-        text(title, 400, 190, 34, "#e6b44c");
-        text(hint, 400, 240);
-        text(`Phases completed: ${total} / 20`, 400, 285, 18, "#7fd4ff");
-        return;
-      }
+      if (state !== "play") return drawScreen();
 
       const ph = current();
       ph.walls.forEach(w => box("#8a91bd", ...w));
@@ -703,20 +585,23 @@
 
       text(`L${level + 1} Phase ${phase + 1}/4: ${ph.name}`, 12, 26, 18, "#eef0f6", "left");
       text(`Lives: ${lives}`, 788, 26, 18, "#eef0f6", "right");
-      if (target()) text(`${volts} / ${target()} V`, 450, 26, 18, "#7fd4ff");
-      if (ph.limit) text(`Time: ${Math.ceil(ph.limit - t)}`, 450, 26, 20, "#e8705f");
+      if (target()) text(`${volts} / ${target()} V`, 480, 26, 18, "#7fd4ff");
+      if (ph.limit) text(`Time: ${Math.ceil(ph.limit - t)}`, 480, 26, 20, "#ff9b8a");
+      text(`Score: ${score}`, 12, 432, 18, "#ffffff", "left");
+      text(`Level best: ${best[level]}`, 788, 432, 18, "#ffe0a3", "right");
       if (message && t < 1.5) text(message, 400, 100, 20, "#ff9b8a");
     }
 
     let last = performance.now(), acc = 0;
     function loop(now) {
-      acc += Math.min((now - last) / 1000, .1);
+      acc += Math.max(0, Math.min((now - last) / 1000, .1));
       last = now;
       while (acc >= 1 / 120) { update(1 / 120); acc -= 1 / 120; }
       draw();
       requestAnimationFrame(loop);
     }
 
+    loadGame();
     renderMenu();
     requestAnimationFrame(loop);
   </script>
