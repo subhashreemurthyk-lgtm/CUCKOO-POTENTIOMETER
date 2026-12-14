@@ -206,7 +206,11 @@ class GameRenderer {
     this.drawChassis(ctx, L, state);
     this.drawHeaderHUD(ctx, L, state);
     this.drawClockModule(ctx, L, state);
-    this.drawOscilloscope(ctx, L, state);
+    if (!state.sandbox && state.beginner && state.beginner.active) {
+      this.drawBeginnerAtticCircuit(ctx, L, state);
+    } else {
+      this.drawOscilloscope(ctx, L, state);
+    }
     this.drawPotentiometer(ctx, L, state);
     this.drawVacuumTube(ctx, L, state);
     this.drawParticlesAndText(ctx, state);
@@ -1031,6 +1035,269 @@ class GameRenderer {
     ctx.restore();
   }
 
+  drawBeginnerAtticCircuit(ctx, L, state) {
+    const { x, y, w, h } = L.scope;
+    const b = state.beginner;
+    const targetObj = b.targets[Math.min(b.stepIndex, b.targets.length - 1)];
+    const targetDial = targetObj ? targetObj.dialTarget : 0.5;
+    const targetVA = targetDial * 12.0;
+    const targetVB = (1 - targetDial) * 12.0;
+
+    // Bezel
+    this.roundRectPath(ctx, x - 4, y - 4, w + 8, h + 8, 10);
+    ctx.fillStyle = "#2b241c";
+    ctx.fill();
+    ctx.strokeStyle = "#7a5b26";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.save();
+    this.roundRectPath(ctx, x, y, w, h, 7);
+    ctx.clip();
+
+    const bg = ctx.createRadialGradient(x + w * 0.5, y + h * 0.45, 20, x + w * 0.5, y + h * 0.5, w * 0.72);
+    bg.addColorStop(0, "#0d261f");
+    bg.addColorStop(1, "#05120f");
+    ctx.fillStyle = bg;
+    ctx.fillRect(x, y, w, h);
+
+    // Subtle schematic grid
+    ctx.strokeStyle = "rgba(70, 240, 200, 0.08)";
+    ctx.lineWidth = 1;
+    for (let gx = x + 28; gx < x + w; gx += 32) {
+      ctx.beginPath();
+      ctx.moveTo(gx, y);
+      ctx.lineTo(gx, y + h);
+      ctx.stroke();
+    }
+    for (let gy = y + 24; gy < y + h; gy += 28) {
+      ctx.beginPath();
+      ctx.moveTo(x, gy);
+      ctx.lineTo(x + w, gy);
+      ctx.stroke();
+    }
+
+    // Header banner inside circuit window
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.fillRect(x, y, w, 24);
+    ctx.font = '700 10.5px "Consolas", monospace';
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#46f0c8";
+    ctx.fillText("LEVEL 1: BEGINNER ATTIC • TWO-NODE VOLTAGE BALANCER", x + 10, y + 12);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#f2cf7e";
+    ctx.fillText(`STEP ${Math.min(b.stepIndex + 1, b.totalSteps)}/${b.totalSteps} • ${targetObj.label.toUpperCase()}`, x + w - 10, y + 12);
+
+    // Circuit Geometry
+    const midX = x + w * 0.5;
+    const isTight = h < 175;
+    const circuitY = y + (isTight ? h * 0.41 : Math.max(66, h * 0.42));
+    const motorR = Math.max(14, Math.min(34, h * (isTight ? 0.125 : 0.16), w * 0.072));
+    const motorAx = x + Math.max(motorR + 36, w * 0.18);
+    const motorBx = x + w - Math.max(motorR + 36, w * 0.18);
+    const nodeAx = midX - Math.max(24, w * 0.06);
+    const nodeBx = midX + Math.max(24, w * 0.06);
+
+    // Connecting copper & phosphor bus wires from Nodes to Motors
+    const drawWire = (x1, x2, wy, normPower, color, dirSign) => {
+      ctx.beginPath();
+      ctx.moveTo(x1, wy);
+      ctx.lineTo(x2, wy);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x1, wy);
+      ctx.lineTo(x2, wy);
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.35 + normPower * 0.65;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // Animated current beads along wire
+      const dist = Math.abs(x2 - x1);
+      const count = 4;
+      const speed = 0.25 + normPower * 1.1;
+      for (let i = 0; i < count; i++) {
+        const t = ((state.time * speed + i / count) % 1 + 1) % 1;
+        const bx = x1 + dirSign * dist * t;
+        ctx.beginPath();
+        ctx.arc(bx, wy, 3, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff4d9";
+        ctx.fill();
+      }
+    };
+
+    const normA = Math.max(0, Math.min(1, state.motorAVoltage / 12));
+    const normB = Math.max(0, Math.min(1, state.motorBVoltage / 12));
+    drawWire(nodeAx, motorAx + motorR + 4, circuitY, normA, "#ffae34", -1);
+    drawWire(nodeBx, motorBx - motorR - 4, circuitY, normB, "#46f0c8", 1);
+
+    // Central Two-Node Potentiometer Divider Symbol
+    ctx.beginPath();
+    ctx.arc(midX, circuitY, 17, 0, Math.PI * 2);
+    ctx.fillStyle = "#221a13";
+    ctx.fill();
+    ctx.strokeStyle = "#d4a64a";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Wiper arrow inside central pot node
+    const pAng = -Math.PI * 0.5 + (state.dial - 0.5) * Math.PI * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(midX, circuitY);
+    ctx.lineTo(midX + Math.cos(pAng) * 12, circuitY + Math.sin(pAng) * 12);
+    ctx.strokeStyle = "#ffae34";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.font = '700 8.5px "Consolas", monospace';
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#d9c7a6";
+    ctx.fillText("POT 12V", midX, circuitY - 24);
+
+    // Brass Terminal Lugs: Node A & Node B
+    const drawNodeLug = (nx, label, color) => {
+      ctx.beginPath();
+      ctx.arc(nx, circuitY, 6, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = "#140e09";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.font = '700 8.5px "Consolas", monospace';
+      ctx.fillStyle = color;
+      ctx.fillText(label, nx, circuitY + 15);
+    };
+    drawNodeLug(nodeAx, "NODE A", "#ffae34");
+    drawNodeLug(nodeBx, "NODE B", "#46f0c8");
+
+    // Draw Connected Motors A & B
+    const drawMotor = (mx, my, angle, voltage, targetV, title, color) => {
+      // Stator casing
+      ctx.beginPath();
+      ctx.arc(mx, my, motorR + 4, 0, Math.PI * 2);
+      ctx.fillStyle = "#2c2218";
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Inner housing
+      ctx.beginPath();
+      ctx.arc(mx, my, motorR - 2, 0, Math.PI * 2);
+      ctx.fillStyle = "#0e1513";
+      ctx.fill();
+
+      // Spinning commutator blades
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(angle);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * (motorR - 5), Math.sin(a) * (motorR - 5));
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fillStyle = "#f2cf7e";
+      ctx.fill();
+      ctx.restore();
+
+      // Labels
+      ctx.textAlign = "center";
+      ctx.font = '700 10px "Consolas", monospace';
+      ctx.fillStyle = "#e8dbc2";
+      ctx.fillText(title, mx, my - motorR - 11);
+
+      ctx.font = '700 11px "Consolas", monospace';
+      ctx.fillStyle = color;
+      ctx.fillText(`${voltage.toFixed(2)}V`, mx, my + motorR + 12);
+
+      ctx.font = '600 9px "Consolas", monospace';
+      ctx.fillStyle = "#9fb3ac";
+      ctx.fillText(`TGT ${targetV.toFixed(2)}V`, mx, my + motorR + 22);
+    };
+
+    drawMotor(motorAx, circuitY, b.motorAAngle, state.motorAVoltage, targetVA, "MOTOR A", "#ffae34");
+    drawMotor(motorBx, circuitY, b.motorBAngle, state.motorBVoltage, targetVB, "MOTOR B", "#46f0c8");
+
+    // Bottom Voltage Balance Slider & Lock Hold Meter
+    const barPad = Math.max(28, w * 0.1);
+    const barX = x + barPad;
+    const barW = w - barPad * 2;
+    const barY = y + h - 33;
+    const barH = 11;
+
+    // Bar track
+    this.roundRectPath(ctx, barX, barY, barW, barH, 6);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(212, 166, 74, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Target balance zone bracket
+    const zoneMin = Math.max(0, targetDial - b.tol);
+    const zoneMax = Math.min(1, targetDial + b.tol);
+    const zx = barX + zoneMin * barW;
+    const zw = Math.max(10, (zoneMax - zoneMin) * barW);
+    ctx.fillStyle = b.inZone ? "rgba(70, 240, 200, 0.42)" : "rgba(70, 240, 200, 0.22)";
+    ctx.fillRect(zx, barY + 1, zw, barH - 2);
+    ctx.strokeStyle = "#46f0c8";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(zx, barY, zw, barH);
+
+    // Player live dial marker on bar
+    const px = barX + state.dial * barW;
+    ctx.beginPath();
+    ctx.arc(px, barY + barH * 0.5, 8, 0, Math.PI * 2);
+    ctx.fillStyle = b.inZone ? "#46f0c8" : "#ffae34";
+    ctx.fill();
+    ctx.strokeStyle = "#fff5dd";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Hold-to-lock fill overlay inside bar when balanced
+    if (b.holdProgress > 0) {
+      ctx.fillStyle = "rgba(154, 255, 234, 0.55)";
+      ctx.fillRect(zx + 1, barY + barH - 4, (zw - 2) * b.holdProgress, 3);
+    }
+
+    // Friendly instruction line at very bottom
+    ctx.font = '700 10px "Consolas", monospace';
+    ctx.textAlign = "center";
+    if (b.inZone) {
+      ctx.fillStyle = "#9affea";
+      ctx.fillText(
+        `BALANCED! HOLDING ${Math.round(b.holdProgress * 100)}% — OR PRESS [SPACE]`,
+        midX,
+        y + h - 12
+      );
+    } else {
+      const hint = targetDial > state.dial ? "TURN DIAL RIGHT →" : "← TURN DIAL LEFT";
+      ctx.fillStyle = "#e8dbc2";
+      ctx.fillText(`${hint} TO MATCH TARGET VOLTAGES (NO OBSTACLES)`, midX, y + h - 12);
+    }
+
+    // Scanline sheen
+    ctx.fillStyle = "rgba(255, 255, 255, 0.02)";
+    for (let sy = y; sy < y + h; sy += 4) {
+      ctx.fillRect(x, sy, w, 1);
+    }
+
+    ctx.restore();
+  }
+
   drawPotentiometer(ctx, L, state) {
     const { cx, cy, r } = L.dial;
     const sweep = Math.PI * 1.5; // 270 deg total sweep
@@ -1052,6 +1319,29 @@ class GameRenderer {
     ctx.lineWidth = 6;
     ctx.lineCap = "round";
     ctx.stroke();
+
+    // Level 1 Beginner Attic target marker on the outer dial arc!
+    if (!state.sandbox && state.beginner && state.beginner.active) {
+      const curTarget = state.beginner.targets[state.beginner.stepIndex];
+      if (curTarget) {
+        const bMin = Math.max(0, curTarget.dialTarget - state.beginner.tol);
+        const bMax = Math.min(1, curTarget.dialTarget + state.beginner.tol);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 24, valToAngle(bMin), valToAngle(bMax));
+        ctx.strokeStyle = state.beginner.inZone ? "rgba(70, 240, 200, 0.9)" : "rgba(70, 240, 200, 0.45)";
+        ctx.lineWidth = 12;
+        ctx.lineCap = "round";
+        ctx.stroke();
+
+        const tAng = valToAngle(curTarget.dialTarget);
+        const mx = cx + Math.cos(tAng) * (r + 24);
+        const my = cy + Math.sin(tAng) * (r + 24);
+        ctx.beginPath();
+        ctx.arc(mx, my, 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#9affea";
+        ctx.fill();
+      }
+    }
 
     // Next incoming pulse target marker on the outer ring!
     const nextPulse = state.pulses.find((p) => !p.resolved && !p.failed);

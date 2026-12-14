@@ -93,10 +93,29 @@ class CuckooPotentiometerGame {
       level: 1,
       phase: 1,
       phasesPerLevel: 3,
-      levelMaxTime: 60,
-      levelTimer: 60,
+      levelMaxTime: sandbox ? 60 : 90,
+      levelTimer: sandbox ? 60 : 90,
       motorAVoltage: 6.0,
       motorBVoltage: 6.0,
+      beginner: {
+        active: !sandbox,
+        stepIndex: 0,
+        totalSteps: 6,
+        holdProgress: 0,
+        holdRequired: 0.75,
+        inZone: false,
+        tol: Math.max(0.06, cfg.tunedTol * 1.15),
+        targets: [
+          { dialTarget: 0.35, label: "Power Motor B" },
+          { dialTarget: 0.50, label: "Equal Balance" },
+          { dialTarget: 0.70, label: "Drive Motor A" },
+          { dialTarget: 0.25, label: "High Load Motor B" },
+          { dialTarget: 0.80, label: "Surge Motor A" },
+          { dialTarget: 0.50, label: "Final Equal Balance" }
+        ],
+        motorAAngle: 0,
+        motorBAngle: 0
+      },
       hoursWound: 0,
       pulsesInHour: 0,
       exactCount: 0,
@@ -277,7 +296,7 @@ class CuckooPotentiometerGame {
           this.applyRadialPointer(pt.x, pt.y, L.dial, false);
         } else if (this.pointInRect(pt.x, pt.y, L.scope)) {
           this.pointer.mode = "scope";
-          this.applyScopePointer(pt.y, L.scope);
+          this.applyScopePointer(pt.x, pt.y, L.scope);
         } else {
           this.pointer.mode = "drag";
         }
@@ -294,7 +313,8 @@ class CuckooPotentiometerGame {
           if (this.pointInRect(pt.x, pt.y, L.clock.chimeBtn)) {
             this.canvas.style.cursor = "pointer";
           } else if (this.pointInRect(pt.x, pt.y, L.scope)) {
-            this.canvas.style.cursor = "ns-resize";
+            this.canvas.style.cursor =
+              !this.state.sandbox && this.state.beginner.active ? "ew-resize" : "ns-resize";
           } else {
             this.canvas.style.cursor = "grab";
           }
@@ -309,7 +329,7 @@ class CuckooPotentiometerGame {
       if (this.pointer.mode === "radial" && L) {
         this.applyRadialPointer(pt.x, pt.y, L.dial, true);
       } else if (this.pointer.mode === "scope" && L) {
-        this.applyScopePointer(pt.y, L.scope);
+        this.applyScopePointer(pt.x, pt.y, L.scope);
       } else {
         const dx = pt.x - this.pointer.lastX;
         const dy = pt.y - this.pointer.lastY;
@@ -357,7 +377,14 @@ class CuckooPotentiometerGame {
     return x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
   }
 
-  applyScopePointer(py, scope) {
+  applyScopePointer(px, py, scope) {
+    if (!this.state.sandbox && this.state.beginner.active) {
+      const barPad = Math.max(28, scope.w * 0.1);
+      const barW = Math.max(1, scope.w - barPad * 2);
+      const norm = (px - (scope.x + barPad)) / barW;
+      this.setDial(norm);
+      return;
+    }
     const padY = 18;
     const plotTop = scope.y + padY;
     const plotH = Math.max(1, scope.h - padY * 2);
@@ -432,9 +459,20 @@ class CuckooPotentiometerGame {
     this.ui.btnPause.disabled = false;
     this.ui.btnPause.textContent = "Pause";
 
-    // Immediate opening pulse so gameplay begins briskly
-    if (!sandbox) {
-      this.spawnPulse(0.68);
+    // Level 1 Beginner Attic starts with calm two-node voltage balancing (no moving obstacles)
+    if (!sandbox && this.state.beginner.active) {
+      const L = this.renderer.layout;
+      if (L) {
+        this.state.floatingTexts.push(
+          new FloatingText(
+            L.scope.x + L.scope.w * 0.5,
+            L.scope.y + 34,
+            "LEVEL 1: BEGINNER ATTIC",
+            "#46f0c8",
+            1.15
+          )
+        );
+      }
     }
   }
 
@@ -584,6 +622,11 @@ class CuckooPotentiometerGame {
 
     const ev = s.cuckoo;
     if (!ev || ev.resolved) {
+      // In Level 1 Beginner Attic, Space/Chime snaps the balance if already inside target zone
+      if (s.beginner && s.beginner.active && s.beginner.inZone) {
+        this.completeBeginnerStep();
+        return;
+      }
       // Harmless chime tap outside cuckoo window
       this.audio.playTick(false);
       return;
@@ -638,10 +681,84 @@ class CuckooPotentiometerGame {
       s.hoursWound += 1;
       s.level += 1;
       s.phase = 1;
+      s.levelMaxTime = 60;
       s.levelTimer = s.levelMaxTime;
       s.bpm = Math.min(s.cfg.maxBpm, s.cfg.baseBpm + s.hoursWound * 6);
       this.spawnCuckooEvent();
     }
+  }
+
+  completeBeginnerStep() {
+    const s = this.state;
+    const b = s.beginner;
+    const targetObj = b.targets[b.stepIndex];
+    if (!targetObj) return;
+
+    this.incrementCombo(1);
+    s.exactCount += 1;
+    s.totalHits += 1;
+    s.totalResolved += 1;
+    const pts = 200 * s.comboMultiplier;
+    s.score += pts;
+    s.overload = Math.max(0, s.overload - 8);
+    s.levelTimer = Math.min(s.levelMaxTime, s.levelTimer + 2.5);
+    this.audio.playLock("exact", s.dial);
+
+    const L = this.renderer.layout;
+    if (L) {
+      const cx = L.scope.x + L.scope.w * 0.5;
+      const cy = L.scope.y + L.scope.h * 0.55;
+      this.spawnBurst(L.scope.x + L.scope.w * 0.2, cy, "#ffae34", 12);
+      this.spawnBurst(L.scope.x + L.scope.w * 0.8, cy, "#46f0c8", 12);
+      s.floatingTexts.push(new FloatingText(cx, cy - 20, `BALANCED +${pts}`, "#46f0c8", 1.15));
+    }
+
+    b.stepIndex += 1;
+    b.holdProgress = 0;
+    b.inZone = false;
+
+    // 2 targets per phase -> advance Phase 1 -> 2 -> 3, then Level 2
+    s.pulsesInHour = Math.min(12, b.stepIndex * 2);
+    s.phase = Math.min(s.phasesPerLevel, 1 + Math.floor(b.stepIndex / 2));
+
+    if (b.stepIndex >= b.totalSteps) {
+      b.active = false;
+      s.pulsesInHour = 0;
+      s.hoursWound += 1;
+      s.level = 2;
+      s.phase = 1;
+      s.levelMaxTime = 60;
+      s.levelTimer = s.levelMaxTime;
+      s.spawnBeatCooldown = 2;
+      this.audio.playChimeSuccess();
+      this.spawnCuckooEvent();
+      if (L) {
+        s.floatingTexts.push(
+          new FloatingText(L.scope.x + L.scope.w * 0.5, L.scope.y + 34, "LEVEL 2: HARMONIC ESCAPEMENT!", "#ffd646", 1.2)
+        );
+      }
+    }
+  }
+
+  updateBeginnerBalancing(dt) {
+    const s = this.state;
+    const b = s.beginner;
+    const current = b.targets[b.stepIndex];
+    if (!current) return { activeWaveHolding: false, activeWaveError: 0 };
+
+    const err = Math.abs(s.dial - current.dialTarget);
+    b.inZone = err <= b.tol;
+
+    if (b.inZone) {
+      b.holdProgress = Math.min(1, b.holdProgress + dt / b.holdRequired);
+      if (b.holdProgress >= 1) {
+        this.completeBeginnerStep();
+      }
+      return { activeWaveHolding: true, activeWaveError: err };
+    }
+
+    b.holdProgress = Math.max(0, b.holdProgress - dt * 1.4);
+    return { activeWaveHolding: false, activeWaveError: err };
   }
 
   spawnBurst(x, y, color, count = 12) {
@@ -834,7 +951,7 @@ class CuckooPotentiometerGame {
       s.beatIndex += 1;
       this.audio.playTick(s.beatIndex % 2 === 1);
 
-      if (!s.sandbox) {
+      if (!s.sandbox && !s.beginner.active) {
         s.spawnBeatCooldown -= 1;
         if (s.spawnBeatCooldown <= 0) {
           this.spawnPulse();
@@ -874,10 +991,20 @@ class CuckooPotentiometerGame {
       }
     }
 
-    // Collision detection for pulses & waves at the Escapement Gate
-    const { activeWaveHolding, activeWaveError } = this.checkCollisions(dt);
+    // Level 1 Beginner Attic uses stationary two-node voltage balancing; Level 2+ uses moving signals
+    let activeWaveHolding = false;
+    let activeWaveError = 0;
+    if (!s.sandbox && s.beginner.active) {
+      const bal = this.updateBeginnerBalancing(dt);
+      activeWaveHolding = bal.activeWaveHolding;
+      activeWaveError = bal.activeWaveError;
+    } else {
+      const col = this.checkCollisions(dt);
+      activeWaveHolding = col.activeWaveHolding;
+      activeWaveError = col.activeWaveError;
+    }
 
-    // Continuous audio hum during active wave or Free-Tune Bench
+    // Continuous audio hum during active wave, beginner lock hold, or Free-Tune Bench
     if (s.sandbox) {
       this.audio.updateResonance(true, s.dial, 0);
     } else {
@@ -888,13 +1015,24 @@ class CuckooPotentiometerGame {
     if (!s.sandbox) {
       s.levelTimer = Math.max(0, s.levelTimer - dt);
     }
-    const ripple = Math.sin(s.time * 16) * 0.08 * (0.4 + s.comboMultiplier * 0.1);
+    const isBeginner = !s.sandbox && s.beginner.active;
+    const ripple = Math.sin(s.time * 16) * (isBeginner ? 0.03 : 0.08 * (0.4 + s.comboMultiplier * 0.1));
     const targetMotorA = Math.max(0, Math.min(12, s.dial * 12.0 + ripple));
-    const cuckooBoost = s.cuckoo && !s.cuckoo.resolved ? 2.2 : activeWaveHolding ? 1.4 : 0;
+    const cuckooBoost = isBeginner
+      ? 0
+      : s.cuckoo && !s.cuckoo.resolved
+      ? 2.2
+      : activeWaveHolding
+      ? 1.4
+      : 0;
     const targetMotorB = Math.max(0, Math.min(12, (1 - s.dial) * 12.0 + cuckooBoost - ripple * 0.6));
     const slew = Math.min(1, dt * 12);
     s.motorAVoltage += (targetMotorA - s.motorAVoltage) * slew;
     s.motorBVoltage += (targetMotorB - s.motorBVoltage) * slew;
+
+    // Spin Motor A and Motor B rotors proportionally to their live voltages
+    s.beginner.motorAAngle += dt * (0.6 + s.motorAVoltage * 0.65);
+    s.beginner.motorBAngle += dt * (0.6 + s.motorBVoltage * 0.65);
 
     // Check Game Over
     if (!s.sandbox && s.overload >= 100) {
