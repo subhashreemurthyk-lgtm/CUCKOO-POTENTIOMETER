@@ -114,7 +114,15 @@ class GameRenderer {
         h: Math.max(72, dialAreaH - 38)
       };
 
-      return { chassis, inner, headerH, useTwoRowHud, scope, clock, dial, tube, isCompact };
+      const wiperBarPad = Math.max(26, scope.w * 0.1);
+      const wiperTrack = {
+        x: scope.x + wiperBarPad,
+        y: scope.y + scope.h - 38,
+        w: scope.w - wiperBarPad * 2,
+        h: 16
+      };
+
+      return { chassis, inner, headerH, useTwoRowHud, scope, wiperTrack, clock, dial, tube, isCompact };
     }
 
     // Desktop / Landscape Console Layout
@@ -180,7 +188,15 @@ class GameRenderer {
       }
     };
 
-    return { chassis, inner, headerH, useTwoRowHud, scope, clock, dial, tube, isCompact };
+    const wiperBarPad = Math.max(32, scope.w * 0.1);
+    const wiperTrack = {
+      x: scope.x + wiperBarPad,
+      y: scope.y + scope.h - 42,
+      w: scope.w - wiperBarPad * 2,
+      h: 18
+    };
+
+    return { chassis, inner, headerH, useTwoRowHud, scope, wiperTrack, clock, dial, tube, isCompact };
   }
 
   render(state) {
@@ -1231,62 +1247,160 @@ class GameRenderer {
     drawMotor(motorAx, circuitY, b.motorAAngle, state.motorAVoltage, targetVA, "MOTOR A", "#ffae34");
     drawMotor(motorBx, circuitY, b.motorBAngle, state.motorBVoltage, targetVB, "MOTOR B", "#46f0c8");
 
-    // Bottom Voltage Balance Slider & Lock Hold Meter
-    const barPad = Math.max(28, w * 0.1);
-    const barX = x + barPad;
-    const barW = w - barPad * 2;
-    const barY = y + h - 33;
-    const barH = 11;
+    // Bottom Movable Potentiometer Wiper Contact Track
+    const track = L.wiperTrack || {
+      x: x + Math.max(28, w * 0.1),
+      y: y + h - 40,
+      w: w - Math.max(28, w * 0.1) * 2,
+      h: 16
+    };
+    const barX = track.x;
+    const barW = track.w;
+    const barY = track.y;
+    const barH = track.h;
+    const px = barX + state.dial * barW;
 
-    // Bar track
-    this.roundRectPath(ctx, barX, barY, barW, barH, 6);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(212, 166, 74, 0.35)";
-    ctx.lineWidth = 1;
+    // Leader line from central POT 12V feed down to the movable wiper contact
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(midX, circuitY + 17);
+    ctx.lineTo(midX, barY - 12);
+    ctx.lineTo(px, barY - 12);
+    ctx.lineTo(px, barY - 2);
+    ctx.strokeStyle = "rgba(242, 207, 126, 0.45)";
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([4, 3]);
     ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Slide-wire resistor track housing
+    this.roundRectPath(ctx, barX, barY, barW, barH, 6);
+    ctx.fillStyle = "rgba(8, 12, 10, 0.85)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(212, 166, 74, 0.5)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Left (Motor A) amber resistive fill & Right (Motor B) teal resistive fill split at wiper!
+    ctx.save();
+    this.roundRectPath(ctx, barX + 1, barY + 1, barW - 2, barH - 2, 5);
+    ctx.clip();
+    ctx.fillStyle = "rgba(255, 174, 52, 0.24)";
+    ctx.fillRect(barX, barY, px - barX, barH);
+    ctx.fillStyle = "rgba(70, 240, 200, 0.22)";
+    ctx.fillRect(px, barY, barX + barW - px, barH);
+
+    // Coiled wire markings along resistor bed
+    ctx.strokeStyle = "rgba(255, 240, 210, 0.16)";
+    ctx.lineWidth = 1;
+    for (let tx = barX + 6; tx < barX + barW - 4; tx += 7) {
+      ctx.beginPath();
+      ctx.moveTo(tx, barY + 3);
+      ctx.lineTo(tx + 3, barY + barH - 3);
+      ctx.stroke();
+    }
+    ctx.restore();
 
     // Target balance zone bracket
     const zoneMin = Math.max(0, targetDial - b.tol);
     const zoneMax = Math.min(1, targetDial + b.tol);
     const zx = barX + zoneMin * barW;
-    const zw = Math.max(10, (zoneMax - zoneMin) * barW);
-    ctx.fillStyle = b.inZone ? "rgba(70, 240, 200, 0.42)" : "rgba(70, 240, 200, 0.22)";
+    const zw = Math.max(12, (zoneMax - zoneMin) * barW);
+    ctx.fillStyle = b.inZone ? "rgba(70, 240, 200, 0.38)" : "rgba(70, 240, 200, 0.18)";
     ctx.fillRect(zx, barY + 1, zw, barH - 2);
     ctx.strokeStyle = "#46f0c8";
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.6;
     ctx.strokeRect(zx, barY, zw, barH);
 
-    // Player live dial marker on bar
-    const px = barX + state.dial * barW;
-    ctx.beginPath();
-    ctx.arc(px, barY + barH * 0.5, 8, 0, Math.PI * 2);
-    ctx.fillStyle = b.inZone ? "#46f0c8" : "#ffae34";
-    ctx.fill();
-    ctx.strokeStyle = "#fff5dd";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Hold-to-lock fill overlay inside bar when balanced
+    // Hold-to-lock fill overlay inside target bracket
     if (b.holdProgress > 0) {
-      ctx.fillStyle = "rgba(154, 255, 234, 0.55)";
+      ctx.fillStyle = "rgba(154, 255, 234, 0.72)";
       ctx.fillRect(zx + 1, barY + barH - 4, (zw - 2) * b.holdProgress, 3);
     }
 
+    // Terminal scale end labels (0% / 100%)
+    ctx.font = '700 8.5px "Consolas", monospace';
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#ffae34";
+    ctx.fillText("0kΩ", barX - 5, barY + barH * 0.5);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#46f0c8";
+    ctx.fillText("10kΩ", barX + barW + 5, barY + barH * 0.5);
+
+    // Physical Movable Brass Wiper Contact Carriage
+    const wiperW = 20;
+    const wiperH = barH + 10;
+    const wx = px - wiperW * 0.5;
+    const wy = barY - 5;
+    const wiperActive = Boolean(state.wiperHover || state.wiperDragging);
+
+    ctx.save();
+    if (wiperActive || b.inZone) {
+      ctx.shadowColor = b.inZone ? "#46f0c8" : "#ffae34";
+      ctx.shadowBlur = state.wiperDragging ? 14 : 9;
+    }
+
+    // Brass slider body
+    this.roundRectPath(ctx, wx, wy, wiperW, wiperH, 4);
+    const wGrad = ctx.createLinearGradient(wx, wy, wx, wy + wiperH);
+    wGrad.addColorStop(0, wiperActive ? "#ffe69e" : "#f2cf7e");
+    wGrad.addColorStop(0.55, "#c28f34");
+    wGrad.addColorStop(1, "#6b4c17");
+    ctx.fillStyle = wGrad;
+    ctx.fill();
+    ctx.strokeStyle = b.inZone ? "#9affea" : "#2b1c08";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Knurled grip lines on wiper handle
+    ctx.strokeStyle = "rgba(35, 22, 8, 0.65)";
+    ctx.lineWidth = 1.3;
+    for (let g = -3; g <= 3; g += 3) {
+      ctx.beginPath();
+      ctx.moveTo(px + g, wy + 5);
+      ctx.lineTo(px + g, wy + wiperH - 5);
+      ctx.stroke();
+    }
+
+    // Glowing copper contact shoe at bottom edge
+    ctx.fillStyle = b.inZone ? "#46f0c8" : "#ffae34";
+    ctx.fillRect(px - 3, barY + barH - 2, 6, 4);
+
+    // Live wiper position badge above handle
+    const badgeText = `${(state.dial * 10).toFixed(2)}kΩ • ${Math.round(state.dial * 100)}%`;
+    ctx.font = '700 9px "Consolas", monospace';
+    const badgeW = 92;
+    const badgeX = Math.max(x + 6, Math.min(x + w - badgeW - 6, px - badgeW * 0.5));
+    const badgeY = wy - 16;
+    this.roundRectPath(ctx, badgeX, badgeY, badgeW, 14, 3);
+    ctx.fillStyle = "rgba(12, 10, 8, 0.9)";
+    ctx.fill();
+    ctx.strokeStyle = b.inZone ? "#46f0c8" : "#d4a64a";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = b.inZone ? "#9affea" : "#ffe28a";
+    ctx.fillText(badgeText, badgeX + badgeW * 0.5, badgeY + 7);
+    ctx.restore();
+
     // Friendly instruction line at very bottom
-    ctx.font = '700 10px "Consolas", monospace';
+    ctx.font = '700 9.5px "Consolas", monospace';
     ctx.textAlign = "center";
     if (b.inZone) {
       ctx.fillStyle = "#9affea";
       ctx.fillText(
-        `BALANCED! HOLDING ${Math.round(b.holdProgress * 100)}% — OR PRESS [SPACE]`,
+        `WIPER BALANCED! HOLDING ${Math.round(b.holdProgress * 100)}% — OR PRESS [SPACE]`,
         midX,
-        y + h - 12
+        y + h - 9
       );
     } else {
-      const hint = targetDial > state.dial ? "TURN DIAL RIGHT →" : "← TURN DIAL LEFT";
+      const hint = targetDial > state.dial ? "DRAG WIPER / PRESS [→]" : "DRAG WIPER / PRESS [←]";
       ctx.fillStyle = "#e8dbc2";
-      ctx.fillText(`${hint} TO MATCH TARGET VOLTAGES (NO OBSTACLES)`, midX, y + h - 12);
+      ctx.fillText(`${hint} TO BALANCE MOTOR A & MOTOR B VOLTAGES`, midX, y + h - 9);
     }
 
     // Scanline sheen
@@ -1453,8 +1567,23 @@ class GameRenderer {
     ctx.lineCap = "round";
     ctx.stroke();
 
-    // Nixie-style Digital Resistance Readout underneath dial
-    const boxW = 104;
+    // Moving Wiper Contact Shoe riding along the outer resistive arc
+    const contactX = cx + Math.cos(dialAng) * (r + 24);
+    const contactY = cy + Math.sin(dialAng) * (r + 24);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(contactX, contactY, 6, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffae34";
+    ctx.shadowColor = "#ffae34";
+    ctx.shadowBlur = 10;
+    ctx.fill();
+    ctx.strokeStyle = "#fff5dd";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.restore();
+
+    // Nixie-style Digital Wiper Position Readout underneath dial
+    const boxW = 132;
     const boxH = 28;
     const bx = cx - boxW * 0.5;
     const by = cy + r + 14;
@@ -1465,11 +1594,11 @@ class GameRenderer {
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    ctx.font = '700 14px "Consolas", monospace';
+    ctx.font = '700 13px "Consolas", monospace';
     ctx.fillStyle = "#ffae34";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(`${(state.dial * 10).toFixed(2)} kΩ`, cx, by + boxH * 0.5);
+    ctx.fillText(`${(state.dial * 10).toFixed(2)}kΩ (${Math.round(state.dial * 100)}%)`, cx, by + boxH * 0.5);
 
     ctx.restore();
   }

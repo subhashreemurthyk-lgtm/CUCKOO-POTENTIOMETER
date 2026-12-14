@@ -125,6 +125,8 @@ class CuckooPotentiometerGame {
       tol: cfg.tunedTol,
       pulses: [],
       cuckoo: null,
+      wiperHover: false,
+      wiperDragging: false,
       particles: [],
       floatingTexts: [],
       shake: 0
@@ -214,17 +216,26 @@ class CuckooPotentiometerGame {
       this.keys.clear();
       this.pointer.active = false;
       this.pointer.pointerId = null;
+      this.state.wiperDragging = false;
+      this.state.wiperHover = false;
     });
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         this.keys.clear();
         this.pointer.active = false;
+        this.state.wiperDragging = false;
         this.lastTimestamp = 0;
       }
     });
 
     window.addEventListener("keydown", (e) => {
+      if (
+        this.mode === "playing" &&
+        (e.code === "ArrowLeft" || e.code === "ArrowRight" || e.code === "ArrowUp" || e.code === "ArrowDown")
+      ) {
+        e.preventDefault();
+      }
       if (e.code === "KeyM") {
         this.toggleSound();
         return;
@@ -291,11 +302,17 @@ class CuckooPotentiometerGame {
         const dx = pt.x - L.dial.cx;
         const dy = pt.y - L.dial.cy;
         const dist = Math.hypot(dx, dy);
-        if (dist <= L.dial.r + 48 && dist >= 10) {
+        if (this.isOverWiperTrack(pt.x, pt.y, L)) {
+          this.pointer.mode = "wiper";
+          this.state.wiperDragging = true;
+          this.applyWiperTrackPointer(pt.x, L.wiperTrack);
+        } else if (dist <= L.dial.r + 48 && dist >= 10) {
           this.pointer.mode = "radial";
+          this.state.wiperDragging = true;
           this.applyRadialPointer(pt.x, pt.y, L.dial, false);
         } else if (this.pointInRect(pt.x, pt.y, L.scope)) {
           this.pointer.mode = "scope";
+          this.state.wiperDragging = true;
           this.applyScopePointer(pt.x, pt.y, L.scope);
         } else {
           this.pointer.mode = "drag";
@@ -307,11 +324,15 @@ class CuckooPotentiometerGame {
       const pt = this.getCanvasPoint(e);
       const L = this.renderer.layout;
 
-      // Hover cursor feedback when not actively dragging
+      // Hover cursor & wiper highlight feedback when not actively dragging
       if (!this.pointer.active) {
         if (this.mode === "playing" && L) {
+          const overWiper = this.isOverWiperTrack(pt.x, pt.y, L);
+          this.state.wiperHover = overWiper;
           if (this.pointInRect(pt.x, pt.y, L.clock.chimeBtn)) {
             this.canvas.style.cursor = "pointer";
+          } else if (overWiper) {
+            this.canvas.style.cursor = "grab";
           } else if (this.pointInRect(pt.x, pt.y, L.scope)) {
             this.canvas.style.cursor =
               !this.state.sandbox && this.state.beginner.active ? "ew-resize" : "ns-resize";
@@ -319,6 +340,7 @@ class CuckooPotentiometerGame {
             this.canvas.style.cursor = "grab";
           }
         } else {
+          this.state.wiperHover = false;
           this.canvas.style.cursor = "default";
         }
         return;
@@ -326,7 +348,10 @@ class CuckooPotentiometerGame {
 
       if (this.mode !== "playing") return;
 
-      if (this.pointer.mode === "radial" && L) {
+      if (this.pointer.mode === "wiper" && L && L.wiperTrack) {
+        this.canvas.style.cursor = "grabbing";
+        this.applyWiperTrackPointer(pt.x, L.wiperTrack);
+      } else if (this.pointer.mode === "radial" && L) {
         this.applyRadialPointer(pt.x, pt.y, L.dial, true);
       } else if (this.pointer.mode === "scope" && L) {
         this.applyScopePointer(pt.x, pt.y, L.scope);
@@ -345,6 +370,7 @@ class CuckooPotentiometerGame {
       if (this.pointer.active && e.pointerId === this.pointer.pointerId) {
         this.pointer.active = false;
         this.pointer.pointerId = null;
+        this.state.wiperDragging = false;
       }
     };
     this.canvas.addEventListener("pointerup", endPointer);
@@ -377,8 +403,26 @@ class CuckooPotentiometerGame {
     return x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
   }
 
+  isOverWiperTrack(px, py, layout) {
+    if (!layout || !layout.wiperTrack) return false;
+    if (this.state.sandbox || !this.state.beginner || !this.state.beginner.active) return false;
+    const t = layout.wiperTrack;
+    return px >= t.x - 16 && px <= t.x + t.w + 16 && py >= t.y - 16 && py <= t.y + t.h + 14;
+  }
+
+  applyWiperTrackPointer(px, track) {
+    if (!track) return;
+    const norm = (px - track.x) / Math.max(1, track.w);
+    this.setDial(norm);
+  }
+
   applyScopePointer(px, py, scope) {
     if (!this.state.sandbox && this.state.beginner.active) {
+      const track = this.renderer.layout ? this.renderer.layout.wiperTrack : null;
+      if (track) {
+        this.applyWiperTrackPointer(px, track);
+        return;
+      }
       const barPad = Math.max(28, scope.w * 0.1);
       const barW = Math.max(1, scope.w - barPad * 2);
       const norm = (px - (scope.x + barPad)) / barW;
@@ -930,10 +974,10 @@ class CuckooPotentiometerGame {
     const s = this.state;
     this.updateAnimations(dt);
 
-    // Keyboard dial rotation
+    // Keyboard wiper & dial movement (Arrow keys or A/D)
     let dir = 0;
-    if (this.keys.has("ArrowLeft") || this.keys.has("KeyA")) dir -= 1;
-    if (this.keys.has("ArrowRight") || this.keys.has("KeyD")) dir += 1;
+    if (this.keys.has("ArrowLeft") || this.keys.has("ArrowDown") || this.keys.has("KeyA")) dir -= 1;
+    if (this.keys.has("ArrowRight") || this.keys.has("ArrowUp") || this.keys.has("KeyD")) dir += 1;
     if (dir !== 0) {
       const speed = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") ? 0.2 : 0.65;
       this.adjustDial(dir * speed * dt);
