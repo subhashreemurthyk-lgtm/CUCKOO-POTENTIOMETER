@@ -18,12 +18,17 @@ class CuckooPotentiometerGame {
       start: document.getElementById("overlay-start"),
       pause: document.getElementById("overlay-pause"),
       gameover: document.getElementById("overlay-gameover"),
-      manual: document.getElementById("overlay-manual")
+      manual: document.getElementById("overlay-manual"),
+      exit: document.getElementById("overlay-exit")
     };
 
     this.ui = {
       btnStart: document.getElementById("btn-start"),
       btnSandbox: document.getElementById("btn-sandbox"),
+      btnStartInstructions: document.getElementById("btn-start-instructions"),
+      btnStartSound: document.getElementById("btn-start-sound"),
+      btnExit: document.getElementById("btn-exit"),
+      btnReenter: document.getElementById("btn-reenter"),
       btnPause: document.getElementById("btn-pause"),
       btnMute: document.getElementById("btn-mute"),
       btnManual: document.getElementById("btn-manual"),
@@ -133,6 +138,19 @@ class CuckooPotentiometerGame {
 
     this.ui.btnStart.addEventListener("click", () => this.startGame(false));
     this.ui.btnSandbox.addEventListener("click", () => this.startGame(true));
+    if (this.ui.btnStartInstructions) {
+      this.ui.btnStartInstructions.addEventListener("click", () => this.toggleManual(true));
+    }
+    if (this.ui.btnStartSound) {
+      this.ui.btnStartSound.addEventListener("click", () => this.toggleSound());
+    }
+    if (this.ui.btnExit) {
+      this.ui.btnExit.addEventListener("click", () => this.exitGame());
+    }
+    if (this.ui.btnReenter) {
+      this.ui.btnReenter.addEventListener("click", () => this.returnToMenu());
+    }
+
     this.ui.btnPause.addEventListener("click", () => this.togglePause());
     this.ui.btnResume.addEventListener("click", () => this.togglePause());
     this.ui.btnRestartPause.addEventListener("click", () => this.startGame(this.state.sandbox));
@@ -140,14 +158,27 @@ class CuckooPotentiometerGame {
     this.ui.btnRetry.addEventListener("click", () => this.startGame(false));
     this.ui.btnMenu.addEventListener("click", () => this.returnToMenu());
 
-    this.ui.btnMute.addEventListener("click", () => {
-      this.audio.init();
-      const muted = this.audio.toggleMute();
-      this.ui.btnMute.textContent = muted ? "Audio: OFF" : "Audio: ON";
-    });
+    this.ui.btnMute.addEventListener("click", () => this.toggleSound());
 
     this.ui.btnManual.addEventListener("click", () => this.toggleManual());
     this.ui.btnCloseManual.addEventListener("click", () => this.toggleManual(false));
+  }
+
+  toggleSound() {
+    this.audio.init();
+    const muted = this.audio.toggleMute();
+    this.ui.btnMute.textContent = muted ? "Audio: OFF" : "Audio: ON";
+    if (this.ui.btnStartSound) {
+      const labelSpan = this.ui.btnStartSound.querySelector("span:last-child");
+      if (labelSpan) {
+        labelSpan.textContent = muted ? "Sound: OFF" : "Sound: ON";
+      } else {
+        this.ui.btnStartSound.textContent = muted ? "Sound: OFF" : "Sound: ON";
+      }
+      this.ui.btnStartSound.classList.toggle("is-muted", muted);
+      this.ui.btnStartSound.setAttribute("aria-pressed", String(muted));
+    }
+    return muted;
   }
 
   bindInput() {
@@ -155,9 +186,7 @@ class CuckooPotentiometerGame {
 
     window.addEventListener("keydown", (e) => {
       if (e.code === "KeyM") {
-        this.audio.init();
-        const muted = this.audio.toggleMute();
-        this.ui.btnMute.textContent = muted ? "Audio: OFF" : "Audio: ON";
+        this.toggleSound();
         return;
       }
 
@@ -364,6 +393,20 @@ class CuckooPotentiometerGame {
     this.audio.updateResonance(false, this.state.dial);
     this.ui.btnPause.disabled = true;
     this.setOverlay("start");
+  }
+
+  exitGame() {
+    this.mode = "menu";
+    this.audio.updateResonance(false, this.state.dial);
+    this.ui.btnPause.disabled = true;
+    this.setOverlay("exit");
+
+    // Attempt to close window if opened by script; otherwise standby screen remains visible
+    try {
+      window.close();
+    } catch {
+      // Browser prevented programmatic tab close; standby overlay handles exit cleanly
+    }
   }
 
   triggerGameOver() {

@@ -25,12 +25,47 @@
 
       <!-- Start Overlay -->
       <section id="overlay-start" class="overlay active" aria-labelledby="start-title">
-        <div class="panel">
-          <div class="panel-plate">SERIAL NO. G1068-HW • HOROLOGICAL CALIBRATOR</div>
-          <h2 id="start-title">G1068 Cuckoo Potentiometer</h2>
+        <div class="panel panel-clockmenu">
+          <span class="corner-rivet rivet-tl" aria-hidden="true"></span>
+          <span class="corner-rivet rivet-tr" aria-hidden="true"></span>
+          <span class="corner-rivet rivet-bl" aria-hidden="true"></span>
+          <span class="corner-rivet rivet-br" aria-hidden="true"></span>
+
+          <div class="clock-crest" aria-hidden="true">
+            <svg class="crest-gear crest-gear-left" viewBox="0 0 64 64" width="46" height="46">
+              <path d="M28 4h8l2 7a20 20 0 0 1 6 2.5l6.4-3.6 5.6 5.6-3.6 6.4A20 20 0 0 1 55 28l7 2v8l-7 2a20 20 0 0 1-2.5 6l3.6 6.4-5.6 5.6-6.4-3.6A20 20 0 0 1 36 55l-2 7h-8l-2-7a20 20 0 0 1-6-2.5l-6.4 3.6-5.6-5.6 3.6-6.4A20 20 0 0 1 9 36l-7-2v-8l7-2a20 20 0 0 1 2.5-6L7.9 11.6l5.6-5.6 6.4 3.6A20 20 0 0 1 26 9z" fill="currentColor"/>
+              <circle cx="32" cy="32" r="10" fill="#1b140e"/>
+            </svg>
+
+            <div class="crest-dial-wrap">
+              <svg class="crest-dial" viewBox="0 0 100 100" width="84" height="84">
+                <circle cx="50" cy="50" r="46" fill="#23180f" stroke="#d4a64a" stroke-width="3.5"/>
+                <circle cx="50" cy="50" r="40" fill="#efe2c8" stroke="#7f6027" stroke-width="1.5"/>
+                <text x="50" y="21" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold" fill="#2b1b0e">XII</text>
+                <text x="80" y="53" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold" fill="#2b1b0e">III</text>
+                <text x="50" y="85" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold" fill="#2b1b0e">VI</text>
+                <text x="20" y="53" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold" fill="#2b1b0e">IX</text>
+                <line class="crest-hand-hour" x1="50" y1="50" x2="50" y2="29" stroke="#24160b" stroke-width="3.2" stroke-linecap="round"/>
+                <line class="crest-hand-min" x1="50" y1="50" x2="67" y2="36" stroke="#8a291b" stroke-width="2.2" stroke-linecap="round"/>
+                <circle cx="50" cy="50" r="3.6" fill="#c9963b" stroke="#24160b" stroke-width="1"/>
+              </svg>
+              <div class="crest-pendulum">
+                <div class="crest-pendulum-rod"></div>
+                <div class="crest-pendulum-bob"></div>
+              </div>
+            </div>
+
+            <svg class="crest-gear crest-gear-right" viewBox="0 0 64 64" width="46" height="46">
+              <path d="M28 4h8l2 7a20 20 0 0 1 6 2.5l6.4-3.6 5.6 5.6-3.6 6.4A20 20 0 0 1 55 28l7 2v8l-7 2a20 20 0 0 1-2.5 6l3.6 6.4-5.6 5.6-6.4-3.6A20 20 0 0 1 36 55l-2 7h-8l-2-7a20 20 0 0 1-6-2.5l-6.4 3.6-5.6-5.6 3.6-6.4A20 20 0 0 1 9 36l-7-2v-8l7-2a20 20 0 0 1 2.5-6L7.9 11.6l5.6-5.6 6.4 3.6A20 20 0 0 1 26 9z" fill="currentColor"/>
+              <circle cx="32" cy="32" r="10" fill="#1b140e"/>
+            </svg>
+          </div>
+
+          <div class="panel-plate">EST. 1898 • MODEL G1068 • MASTER HOROLOGIST BENCH</div>
+          <h2 id="start-title" class="clock-title">G1068 Cuckoo Potentiometer</h2>
           <p class="subtitle">
-            Tune the rotary resistance dial to catch incoming harmonic pulses on the escapement gate.
-            Track sustained cuckoo waves and strike the chime when the clockwork bird emerges!
+            Calibrate the brass resistance dial to harmonize incoming pulses on the escapement gate,
+            and strike the chime whenever the clockwork cuckoo emerges.
           </p>
 
           <div class="difficulty-group" role="group" aria-label="Calibration Difficulty">
@@ -48,17 +83,58 @@
             </button>
           </div>
 
+          <div class="menu-stack" role="navigation" aria-label="Main Menu">
+            <button id="btn-start" class="btn btn-primary btn-menu-main" type="button">
+              <span class="menu-icon" aria-hidden="true">⚙</span>
+              <span>Play Game</span>
+            </button>
+
+            <div class="menu-secondary-row">
+              <button id="btn-start-instructions" class="btn btn-brass-outline" type="button">
+                <span class="menu-icon" aria-hidden="true">📜</span>
+                <span>Instructions</span>
+              </button>
+              <button id="btn-start-sound" class="btn btn-brass-outline" type="button" aria-pressed="false">
+                <span class="menu-icon" aria-hidden="true">🔔</span>
+                <span>Sound: ON</span>
+              </button>
+              <button id="btn-sandbox" class="btn btn-secondary" type="button">
+                <span class="menu-icon" aria-hidden="true">🎛</span>
+                <span>Free-Tune Bench</span>
+              </button>
+              <button id="btn-exit" class="btn btn-danger-outline" type="button">
+                <span class="menu-icon" aria-hidden="true">⏻</span>
+                <span>Exit</span>
+              </button>
+            </div>
+          </div>
+
           <div class="controls-strip">
             <div><kbd>Drag</kbd> / <kbd>Wheel</kbd> / <kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Turn Dial</div>
             <div><kbd>Shift</kbd> Fine Tune</div>
             <div><kbd>Space</kbd> / <kbd>Click Chime</kbd> Strike Cuckoo</div>
           </div>
 
-          <div class="panel-actions">
-            <button id="btn-start" class="btn btn-primary" type="button">Power On Unit</button>
-            <button id="btn-sandbox" class="btn btn-secondary" type="button">Free-Tune Bench</button>
-          </div>
           <p class="best-score-line">Bench Record: <span id="start-best-score">0</span> pts</p>
+        </div>
+      </section>
+
+      <!-- Exit / Powered Down Overlay -->
+      <section id="overlay-exit" class="overlay" aria-labelledby="exit-title">
+        <div class="panel panel-compact panel-clockmenu">
+          <span class="corner-rivet rivet-tl" aria-hidden="true"></span>
+          <span class="corner-rivet rivet-tr" aria-hidden="true"></span>
+          <span class="corner-rivet rivet-bl" aria-hidden="true"></span>
+          <span class="corner-rivet rivet-br" aria-hidden="true"></span>
+          <div class="panel-plate">MAINSPRING UNWOUND • STANDBY</div>
+          <h2 id="exit-title" class="clock-title">G1068 Powered Down</h2>
+          <p class="subtitle">
+            The workshop lantern is dimmed and the escapement rests quietly.
+            You may safely close this tab or re-energize the clockwork bench below.
+          </p>
+          <div class="panel-actions">
+            <button id="btn-reenter" class="btn btn-primary" type="button">Return to Start Menu</button>
+          </div>
         </div>
       </section>
 
