@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>G1068 Cuckoo Potentiometer</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
+
 <body>
   <div class="app-shell">
     <header class="top-bar">
@@ -33,21 +35,29 @@
 
           <div class="clock-crest" aria-hidden="true">
             <svg class="crest-gear crest-gear-left" viewBox="0 0 64 64" width="46" height="46">
-              <path d="M28 4h8l2 7a20 20 0 0 1 6 2.5l6.4-3.6 5.6 5.6-3.6 6.4A20 20 0 0 1 55 28l7 2v8l-7 2a20 20 0 0 1-2.5 6l3.6 6.4-5.6 5.6-6.4-3.6A20 20 0 0 1 36 55l-2 7h-8l-2-7a20 20 0 0 1-6-2.5l-6.4 3.6-5.6-5.6 3.6-6.4A20 20 0 0 1 9 36l-7-2v-8l7-2a20 20 0 0 1 2.5-6L7.9 11.6l5.6-5.6 6.4 3.6A20 20 0 0 1 26 9z" fill="currentColor"/>
-              <circle cx="32" cy="32" r="10" fill="#1b140e"/>
+              <path
+                d="M28 4h8l2 7a20 20 0 0 1 6 2.5l6.4-3.6 5.6 5.6-3.6 6.4A20 20 0 0 1 55 28l7 2v8l-7 2a20 20 0 0 1-2.5 6l3.6 6.4-5.6 5.6-6.4-3.6A20 20 0 0 1 36 55l-2 7h-8l-2-7a20 20 0 0 1-6-2.5l-6.4 3.6-5.6-5.6 3.6-6.4A20 20 0 0 1 9 36l-7-2v-8l7-2a20 20 0 0 1 2.5-6L7.9 11.6l5.6-5.6 6.4 3.6A20 20 0 0 1 26 9z"
+                fill="currentColor" />
+              <circle cx="32" cy="32" r="10" fill="#1b140e" />
             </svg>
 
             <div class="crest-dial-wrap">
               <svg class="crest-dial" viewBox="0 0 100 100" width="84" height="84">
-                <circle cx="50" cy="50" r="46" fill="#23180f" stroke="#d4a64a" stroke-width="3.5"/>
-                <circle cx="50" cy="50" r="40" fill="#efe2c8" stroke="#7f6027" stroke-width="1.5"/>
-                <text x="50" y="21" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold" fill="#2b1b0e">XII</text>
-                <text x="80" y="53" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold" fill="#2b1b0e">III</text>
-                <text x="50" y="85" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold" fill="#2b1b0e">VI</text>
-                <text x="20" y="53" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold" fill="#2b1b0e">IX</text>
-                <line class="crest-hand-hour" x1="50" y1="50" x2="50" y2="29" stroke="#24160b" stroke-width="3.2" stroke-linecap="round"/>
-                <line class="crest-hand-min" x1="50" y1="50" x2="67" y2="36" stroke="#8a291b" stroke-width="2.2" stroke-linecap="round"/>
-                <circle cx="50" cy="50" r="3.6" fill="#c9963b" stroke="#24160b" stroke-width="1"/>
+                <circle cx="50" cy="50" r="46" fill="#23180f" stroke="#d4a64a" stroke-width="3.5" />
+                <circle cx="50" cy="50" r="40" fill="#efe2c8" stroke="#7f6027" stroke-width="1.5" />
+                <text x="50" y="21" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold"
+                  fill="#2b1b0e">XII</text>
+                <text x="80" y="53" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold"
+                  fill="#2b1b0e">III</text>
+                <text x="50" y="85" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold"
+                  fill="#2b1b0e">VI</text>
+                <text x="20" y="53" text-anchor="middle" font-size="9" font-family="Georgia, serif" font-weight="bold"
+                  fill="#2b1b0e">IX</text>
+                <line class="crest-hand-hour" x1="50" y1="50" x2="50" y2="29" stroke="#24160b" stroke-width="3.2"
+                  stroke-linecap="round" />
+                <line class="crest-hand-min" x1="50" y1="50" x2="67" y2="36" stroke="#8a291b" stroke-width="2.2"
+                  stroke-linecap="round" />
+                <circle cx="50" cy="50" r="3.6" fill="#c9963b" stroke="#24160b" stroke-width="1" />
               </svg>
               <div class="crest-pendulum">
                 <div class="crest-pendulum-rod"></div>
@@ -56,8 +66,10 @@
             </div>
 
             <svg class="crest-gear crest-gear-right" viewBox="0 0 64 64" width="46" height="46">
-              <path d="M28 4h8l2 7a20 20 0 0 1 6 2.5l6.4-3.6 5.6 5.6-3.6 6.4A20 20 0 0 1 55 28l7 2v8l-7 2a20 20 0 0 1-2.5 6l3.6 6.4-5.6 5.6-6.4-3.6A20 20 0 0 1 36 55l-2 7h-8l-2-7a20 20 0 0 1-6-2.5l-6.4 3.6-5.6-5.6 3.6-6.4A20 20 0 0 1 9 36l-7-2v-8l7-2a20 20 0 0 1 2.5-6L7.9 11.6l5.6-5.6 6.4 3.6A20 20 0 0 1 26 9z" fill="currentColor"/>
-              <circle cx="32" cy="32" r="10" fill="#1b140e"/>
+              <path
+                d="M28 4h8l2 7a20 20 0 0 1 6 2.5l6.4-3.6 5.6 5.6-3.6 6.4A20 20 0 0 1 55 28l7 2v8l-7 2a20 20 0 0 1-2.5 6l3.6 6.4-5.6 5.6-6.4-3.6A20 20 0 0 1 36 55l-2 7h-8l-2-7a20 20 0 0 1-6-2.5l-6.4 3.6-5.6-5.6 3.6-6.4A20 20 0 0 1 9 36l-7-2v-8l7-2a20 20 0 0 1 2.5-6L7.9 11.6l5.6-5.6 6.4 3.6A20 20 0 0 1 26 9z"
+                fill="currentColor" />
+              <circle cx="32" cy="32" r="10" fill="#1b140e" />
             </svg>
           </div>
 
@@ -110,7 +122,8 @@
           </div>
 
           <div class="controls-strip">
-            <div><kbd>Drag</kbd> / <kbd>Wheel</kbd> / <kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Turn Dial</div>
+            <div><kbd>Drag</kbd> / <kbd>Wheel</kbd> / <kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Turn Dial
+            </div>
             <div><kbd>Shift</kbd> Fine Tune</div>
             <div><kbd>Space</kbd> / <kbd>Click Chime</kbd> Strike Cuckoo</div>
           </div>
@@ -210,7 +223,8 @@
               <h3>2. Level 2+: Oscilloscope &amp; Waves</h3>
               <p>
                 From Level 2 onward, incoming pulses and sustained harmonic waves travel toward the vertical
-                <strong>Escapement Gate</strong>. Match your amber needle to the cyan signal and track curving ribbons continuously.
+                <strong>Escapement Gate</strong>. Match your amber needle to the cyan signal and track curving ribbons
+                continuously.
               </p>
             </div>
             <div class="manual-col">
@@ -218,12 +232,14 @@
               <p>
                 Every 12 wound pulses completes an hour on the brass clockface. The wooden doors snap open and the
                 <strong>G1068 Cuckoo Bird</strong> pops out! Tune to the golden cuckoo target and press
-                <kbd>Space</kbd> (or click the flashing <strong>CHIME</strong> lever) before the bird retracts for a massive combo surge.
+                <kbd>Space</kbd> (or click the flashing <strong>CHIME</strong> lever) before the bird retracts for a
+                massive combo surge.
               </p>
               <h3>4. Thermal Overload</h3>
               <p>
                 Missing signals or ignoring a cuckoo chime heats the coil gauge. Exact locks vent heat back down.
-                In <strong>Free-Tune Bench</strong> mode, there is no overload—experiment freely with tones and clockwork!
+                In <strong>Free-Tune Bench</strong> mode, there is no overload—experiment freely with tones and
+                clockwork!
               </p>
             </div>
           </div>
@@ -240,5 +256,7 @@
   <script src="js/background.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/phase.js"></script>
 </body>
+
 </html>
