@@ -263,3 +263,463 @@
 </body>
 
 </html>
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clockwork Circuit</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #eef0f6;
+      --ink: #232845;
+      --btn: #ffffff;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --page: #151830;
+        --ink: #eef0f6;
+        --btn: #2d3358;
+      }
+    }
+
+    body {
+      margin: 0;
+      padding: 10px;
+      background: var(--page);
+      color: var(--ink);
+      font-family: "Trebuchet MS", sans-serif;
+      text-align: center;
+    }
+
+    canvas {
+      width: 100%;
+      max-width: 800px;
+      border-radius: 8px;
+    }
+
+    div {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 8px 0;
+    }
+
+    button {
+      font: inherit;
+      padding: 12px 14px;
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      background: var(--btn);
+      color: var(--ink);
+      touch-action: none;
+      user-select: none;
+    }
+
+    button:disabled {
+      opacity: .4;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="menu"></div>
+  <canvas id="game" width="800" height="450"></canvas>
+  <div id="pad">
+    <button data-key="left">Left</button>
+    <button data-key="right">Right</button>
+    <button data-key="jump">Jump</button>
+    <button data-key="flip">Flip</button>
+    <button data-key="turn">Turn</button>
+  </div>
+  <p>A/D or arrows move, Space jumps, G flips, hold E to turn a knob, Esc opens the menu.</p>
+
+  <script>
+    const ctx = document.getElementById("game").getContext("2d");
+    const FLOOR = 400, CEIL = 40;
+
+    // ---------- Level data ----------
+    const C = (x, y, v, pulse = false) => ({ x, y, v, pulse });
+    const P = (x, amp, speed, offset, len = 330, inv = false) =>
+      ({ x, amp, speed, offset, len, inv });
+    const S = (name, data) => ({
+      name, walls: [], zaps: [], cells: [], pends: [],
+      weights: [], gears: [], pots: [], flip: false, limit: 0, ...data
+    });
+    const three = () => [C(180, 380, 10), C(420, 380, 10), C(660, 380, 10)];
+
+    const LEVELS = [
+      {
+        name: "Spark Workshop", phases: [
+          S("First sparks", { cells: three() }),
+          S("Live wire", { cells: three(), zaps: [[280, 60, 1, 1.5]] }),
+          S("High charge", {
+            cells: [C(180, 380, 10), C(400, 320, 10), C(660, 380, 10)],
+            zaps: [[260, 60, 1, 1.5], [500, 60, 1.2, 1.4]]
+          }),
+          S("Triple shock", {
+            cells: three(),
+            zaps: [[240, 60, 1, 1.3], [360, 60, 1.1, 1.2], [520, 60, 1.2, 1.3]]
+          })
+        ]
+      },
+      {
+        name: "Circuit Climb", phases: [
+          S("One step", { walls: [[250, 320, 100, 12]], cells: [C(300, 295, 10), C(600, 380, 10)] }),
+          S("Two steps", {
+            walls: [[200, 320, 90, 12], [340, 245, 90, 12]],
+            cells: [C(245, 295, 10), C(385, 220, 20)]
+          }),
+          S("Over the wire", {
+            walls: [[170, 320, 80, 12], [310, 245, 80, 12], [450, 320, 80, 12]],
+            zaps: [[260, 180, 1.2, 1.5]], cells: [C(210, 295, 10), C(350, 220, 20), C(490, 295, 10)]
+          }),
+          S("The summit", {
+            walls: [[150, 320, 80, 12], [290, 245, 80, 12], [430, 175, 80, 12],
+            [570, 245, 80, 12]], cells: [C(190, 295, 10), C(470, 150, 30, true), C(610, 220, 10)]
+          })
+        ]
+      },
+      {
+        name: "Weight Works", phases: [
+          S("Falling weight", { cells: three(), weights: [[300, 3.4, 0]] }),
+          S("Double drop", { cells: three(), weights: [[300, 3.2, 0], [540, 3, 1.5]] }),
+          S("First knob", { pots: [[420, 50]], weights: [[250, 3, 0], [600, 3, 1]] }),
+          S("Works floor", {
+            pots: [[400, 70]], weights: [[220, 3, 0], [650, 2.8, 1.3]],
+            gears: [[530, 1.5]]
+          })
+        ]
+      },
+      {
+        name: "Pendulum Storm", phases: [
+          S("First swing", { cells: three(), pends: [P(300, .7, 2, 0), P(540, .7, 2.3, 1.6)] }),
+          S("Split route", {
+            walls: [[170, 320, 90, 12], [320, 245, 90, 12], [480, 245, 90, 12]],
+            zaps: [[280, 240, 1.2, 1.5]], pends: [P(445, .9, 2.2, 0, 180), P(620, .65, 2.4, 1)],
+            cells: [C(120, 380, 10), C(340, 380, 10), C(460, 380, 10), C(365, 220, 20),
+            C(525, 220, 20), C(690, 380, 10)]
+          }),
+          S("Upside down", {
+            flip: true, walls: [[390, 150, 20, 250]],
+            pends: [P(200, .7, 2.2, 0), P(400, .6, 2, 1.5, 345, true), P(620, .7, 2.5, 2)],
+            cells: [C(200, 380, 20, true), C(300, 60, 10), C(400, 60, 20, true), C(620, 380, 20, true)]
+          }),
+          S("The storm", {
+            flip: true, walls: [[270, 150, 18, 250], [520, 40, 18, 250]],
+            zaps: [[560, 50, 1, 1.4]], pends: [P(150, .7, 2.4, 0), P(270, .55, 2.2, 2, 345, true),
+            P(400, .6, 2.7, 1), P(670, .6, 2.9, 2.5)],
+            cells: [C(170, 380, 20), C(270, 60, 20), C(400, 380, 20, true), C(400, 60, 20, true),
+            C(660, 380, 20)]
+          })
+        ]
+      },
+      {
+        name: "Master Clockmaker", phases: [
+          S("Winding up", { pots: [[400, 40]], weights: [[220, 3.2, 0], [580, 3, 1.5]] }),
+          S("Gear train", { pots: [[500, 70]], gears: [[170, 1.5], [390, -1.7], [610, 1.9]] }),
+          S("Cuckoo tower", {
+            pots: [[130, 25], [660, 80]], weights: [[240, 2.9, 0], [540, 2.7, 1.2]],
+            pends: [P(395, .6, 2.2, 0)]
+          }),
+          S("Master clock", {
+            pots: [[110, 30], [400, 60], [700, 90]], limit: 60,
+            weights: [[180, 2.8, .5], [640, 2.6, 1.4]], gears: [[285, 1.8]], pends: [P(550, .6, 2.4, 0)]
+          })
+        ]
+      }
+    ];
+    console.assert(LEVELS.length === 5 && LEVELS.every(l => l.phases.length === 4),
+      "Expected 5 levels with 4 phases each");
+
+    // ---------- Progress ----------
+    const done = LEVELS.map(l => l.phases.map(() => false));
+    let unlocked = 1, level = 0, phase = 0, lives = 3, state = "menu";
+    let player, cells, pots, volts, turning, t = 0, message = "";
+    const current = () => LEVELS[level].phases[phase];
+    const target = () => current().cells.reduce((sum, c) => sum + c.v, 0);
+    const doorOpen = () => volts >= target() && pots.every(k => k.locked);
+
+    function renderMenu() {
+      const menu = document.getElementById("menu");
+      menu.innerHTML = "";
+      LEVELS.forEach((l, i) => {
+        const b = document.createElement("button");
+        const dots = done[i].map(d => d ? "●" : "○").join("");
+        b.textContent = `${i + 1}. ${l.name} ${i < unlocked ? dots : "🔒"}`;
+        b.disabled = i >= unlocked;
+        b.onclick = () => { b.blur(); startLevel(i); };
+        menu.appendChild(b);
+      });
+    }
+
+    function startLevel(i) {
+      if (i >= unlocked) return;
+      level = i; phase = 0; lives = 3; message = "";
+      loadPhase();
+      state = "play";
+    }
+
+    function loadPhase() {
+      player = { x: 30, y: FLOOR - 28, w: 22, h: 28, vy: 0, g: 1, ground: true };
+      cells = current().cells.map(c => ({ ...c, taken: false }));
+      pots = current().pots.map(([x, goal]) => ({ x, goal, value: 0, locked: false }));
+      volts = 0; t = 0; turning = null;
+    }
+
+    function completePhase() {
+      done[level][phase] = true;
+      message = "";
+      if (phase < 3) {
+        phase++;
+        loadPhase();
+      } else if (level < 4) {
+        unlocked = Math.max(unlocked, level + 2);
+        state = "cleared";
+      } else {
+        state = "won";
+      }
+      renderMenu();
+    }
+
+    function die(why) {
+      lives--;
+      message = why;
+      if (lives <= 0) state = "over";
+      else loadPhase();
+    }
+
+    // ---------- Input ----------
+    const keys = {};
+    const map = {
+      ArrowLeft: "left", a: "left", ArrowRight: "right", d: "right",
+      ArrowUp: "jump", w: "jump", " ": "jump", g: "flip", e: "turn",
+      Enter: "start", Escape: "menu"
+    };
+    const keyName = e => map[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+
+    function press(k) {
+      if (k === "menu") { state = "menu"; return; }
+      if (state !== "play") {
+        if (k !== "start") return;
+        if (state === "menu") startLevel(unlocked - 1);
+        else if (state === "cleared") startLevel(level + 1);
+        else if (state === "over") startLevel(level);
+        else state = "menu";
+        return;
+      }
+      if (k === "jump" && player.ground) {
+        player.vy = -520 * player.g; player.ground = false;
+      }
+      if (k === "flip" && player.ground && current().flip) {
+        player.g *= -1; player.ground = false;
+      }
+    }
+
+    addEventListener("keydown", e => {
+      const k = keyName(e);
+      if (!k) return;
+      e.preventDefault();
+      if (!e.repeat) press(k);
+      keys[k] = true;
+    });
+    addEventListener("keyup", e => keys[keyName(e)] = false);
+    addEventListener("blur", () => Object.keys(keys).forEach(k => keys[k] = false));
+    document.querySelectorAll("#pad button").forEach(b => {
+      const k = b.dataset.key;
+      b.onpointerdown = () => { keys[k] = true; press(k); };
+      b.onpointerup = b.onpointerleave = b.onpointercancel = () => keys[k] = false;
+    });
+
+    // ---------- Mechanics ----------
+    const overlap = (a, x, y, w, h) =>
+      a.x < x + w && a.x + a.w > x && a.y < y + h && a.y + a.h > y;
+
+    function touches(cx, cy, r) {
+      const p = player;
+      const nx = Math.max(p.x, Math.min(cx, p.x + p.w));
+      const ny = Math.max(p.y, Math.min(cy, p.y + p.h));
+      return Math.hypot(cx - nx, cy - ny) < r;
+    }
+
+    function bob(p) {
+      const a = p.amp * Math.sin(p.speed * t + p.offset);
+      return [p.x + Math.sin(a) * p.len,
+      p.inv ? FLOOR - Math.cos(a) * p.len : CEIL + Math.cos(a) * p.len];
+    }
+
+    const phaseTime = (period, offset) => (t + offset) % period - (period - 1.6);
+    function weightY(period, offset) {
+      const s = phaseTime(period, offset);
+      if (s < 0) return CEIL;
+      if (s < .25) return CEIL + 320 * (s / .25);
+      if (s < .75) return 360;
+      return 360 - 320 * ((s - .75) / .85);
+    }
+
+    const zapOn = ([x, w, on, off]) => t % (on + off) > off;
+    const lit = c => !c.pulse || (t + c.x / 200) % 2.8 < 1.6;
+
+    function update(dt) {
+      if (state !== "play") return;
+      t += dt;
+      const ph = current(), p = player;
+
+      const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      p.x = Math.max(0, Math.min(800 - p.w, p.x + dir * 220 * dt));
+      for (const w of ph.walls)
+        if (overlap(p, ...w)) p.x = dir > 0 ? w[0] - p.w : w[0] + w[2];
+
+      p.vy += 1400 * p.g * dt;
+      p.y += p.vy * dt;
+      p.ground = false;
+      for (const w of ph.walls) {
+        if (!overlap(p, ...w)) continue;
+        const down = p.vy > 0;
+        p.y = down ? w[1] - p.h : w[1] + w[3];
+        if (down === (p.g === 1)) p.ground = true;
+        p.vy = 0;
+      }
+      if (p.y + p.h >= FLOOR) { p.y = FLOOR - p.h; p.vy = 0; if (p.g === 1) p.ground = true; }
+      if (p.y <= CEIL) { p.y = CEIL; p.vy = 0; if (p.g === -1) p.ground = true; }
+
+      const next = pots.find(k => !k.locked);
+      if (keys.turn && next && Math.abs(p.x + p.w / 2 - next.x) < 25) {
+        next.value = (next.value + 35 * dt) % 100;
+        turning = next;
+      } else if (turning) {
+        if (Math.abs(turning.value - turning.goal) <= 5) turning.locked = true;
+        turning = null;
+      }
+
+      for (const pen of ph.pends)
+        if (touches(...bob(pen), 17)) return die("Hit by a pendulum");
+      for (const z of ph.zaps)
+        if (zapOn(z) && overlap(p, z[0], FLOOR - 6, z[1], 6)) return die("Shocked by the floor");
+      for (const [x, period, offset] of ph.weights)
+        if (overlap(p, x - 23, weightY(period, offset), 46, 40))
+          return die("Crushed by a weight");
+      for (const [x, speed] of ph.gears)
+        for (let arm = 0; arm < 2; arm++) {
+          const a = speed * t + arm * Math.PI;
+          for (let d = 10; d <= 55; d += 5)
+            if (touches(x + Math.cos(a) * d, 330 + Math.sin(a) * d, 7))
+              return die("Caught in a gear");
+        }
+      if (ph.limit && t > ph.limit) return die("The clock struck twelve");
+
+      for (const c of cells)
+        if (!c.taken && lit(c) && overlap(p, c.x - 10, c.y - 12, 20, 24)) {
+          c.taken = true;
+          volts += c.v;
+        }
+
+      if (doorOpen() && overlap(p, 750, FLOOR - 46, 30, 46)) completePhase();
+    }
+
+    // ---------- Drawing ----------
+    function box(color, x, y, w, h) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
+    function circle(color, x, y, r) {
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    function line(color, width, x1, y1, x2, y2) {
+      ctx.strokeStyle = color; ctx.lineWidth = width;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    }
+    function text(s, x, y, size = 18, color = "#eef0f6", align = "center") {
+      ctx.fillStyle = color; ctx.textAlign = align;
+      ctx.font = `bold ${size}px Trebuchet MS, sans-serif`;
+      ctx.fillText(s, x, y);
+    }
+
+    function draw() {
+      box("#232845", 0, 0, 800, 450);
+      box("#4a5180", 0, FLOOR, 800, 50);
+      box("#4a5180", 0, 0, 800, CEIL);
+
+      if (state !== "play") {
+        const total = done.flat().filter(Boolean).length;
+        const [title, hint] = {
+          menu: ["Clockwork Circuit", "Choose a level, or press Enter"],
+          cleared: [`Level ${level + 1} complete!`, "Press Enter or tap the next level"],
+          over: ["Out of lives", "Press Enter or tap a level to retry"],
+          won: ["All five levels complete!", "Press Enter for the menu"]
+        }[state];
+        text(title, 400, 190, 34, "#e6b44c");
+        text(hint, 400, 240);
+        text(`Phases completed: ${total} / 20`, 400, 285, 18, "#7fd4ff");
+        return;
+      }
+
+      const ph = current();
+      ph.walls.forEach(w => box("#8a91bd", ...w));
+      ph.zaps.forEach(z => box(zapOn(z) ? "#ff6b6b" : "#6b4a66", z[0], FLOOR - 6, z[1], 8));
+
+      cells.filter(c => !c.taken).forEach(c => {
+        ctx.globalAlpha = lit(c) ? 1 : .25;
+        box("#7fd4ff", c.x - 10, c.y - 12, 20, 24);
+        text(c.v, c.x, c.y + 5, 13, "#232845");
+        ctx.globalAlpha = 1;
+      });
+
+      const next = pots.find(k => !k.locked);
+      pots.forEach(k => {
+        const color = k.locked ? "#7ee0a1" : k === next ? "#e6b44c" : "#8a91bd";
+        const a = k.value / 100 * Math.PI * 2;
+        circle(color, k.x, 300, 20);
+        line("#232845", 4, k.x, 300, k.x + Math.sin(a) * 18, 300 - Math.cos(a) * 18);
+        text(`${Math.round(k.value)} / ${k.goal}`, k.x, 270, 15, color);
+      });
+
+      ph.weights.forEach(([x, period, offset]) => {
+        const y = weightY(period, offset), s = phaseTime(period, offset);
+        const shake = s < 0 && s > -.5 ? Math.sin(t * 60) * 3 : 0;
+        line("#c9b79c", 2, x, CEIL, x + shake, y);
+        box(shake ? "#e8705f" : "#b07a3c", x - 23 + shake, y, 46, 40);
+      });
+
+      ph.gears.forEach(([x, speed]) => {
+        for (let arm = 0; arm < 2; arm++) {
+          const a = speed * t + arm * Math.PI;
+          line("#aab2b8", 14, x, 330, x + Math.cos(a) * 55, 330 + Math.sin(a) * 55);
+        }
+        circle("#d5dade", x, 330, 16);
+      });
+
+      ph.pends.forEach(pen => {
+        const [x, y] = bob(pen);
+        line("#a98a50", 3, pen.x, pen.inv ? FLOOR : CEIL, x, y);
+        circle("#d9a441", x, y, 17);
+      });
+
+      box(doorOpen() ? "#7ee0a1" : "#6b4a66", 750, FLOOR - 46, 30, 46);
+      box("#ffffff", player.x, player.y, player.w, player.h);
+      box("#232845", player.x + 12, player.y + (player.g === 1 ? 7 : 17), 6, 5);
+
+      text(`L${level + 1} Phase ${phase + 1}/4: ${ph.name}`, 12, 26, 18, "#eef0f6", "left");
+      text(`Lives: ${lives}`, 788, 26, 18, "#eef0f6", "right");
+      if (target()) text(`${volts} / ${target()} V`, 450, 26, 18, "#7fd4ff");
+      if (ph.limit) text(`Time: ${Math.ceil(ph.limit - t)}`, 450, 26, 20, "#e8705f");
+      if (message && t < 1.5) text(message, 400, 100, 20, "#ff9b8a");
+    }
+
+    let last = performance.now(), acc = 0;
+    function loop(now) {
+      acc += Math.min((now - last) / 1000, .1);
+      last = now;
+      while (acc >= 1 / 120) { update(1 / 120); acc -= 1 / 120; }
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    renderMenu();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+
+</html>
